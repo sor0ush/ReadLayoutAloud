@@ -131,9 +131,9 @@ export class FloatingPlayerOverlay {
           margin-left: auto;
         }
       </style>
-      <div class="bar" role="region" aria-label="DomVox player">
+      <div class="bar" role="region" aria-label="ReadLayout Aloud player">
         <div class="top">
-          <span class="brand">DomVox <span data-el="progress">0 / 0</span></span>
+          <span class="brand">ReadLayout Aloud <span data-el="progress">0 / 0</span></span>
           <div class="badges">
             <span class="badge" data-el="kind">prose</span>
             <span class="badge source" data-el="source">Direct</span>

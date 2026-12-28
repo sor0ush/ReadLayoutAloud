@@ -107,7 +107,7 @@ function broadcastSnapshot(): void {
   if (typeof navigator !== "undefined" && "mediaSession" in navigator && currentDoc) {
     try {
       navigator.mediaSession.metadata = new MediaMetadata({
-        title: currentDoc.title || "DomVox",
+        title: currentDoc.title || "ReadLayout Aloud",
         artist: segLabelForMedia(snapshot),
       });
       navigator.mediaSession.playbackState =
@@ -119,7 +119,7 @@ function broadcastSnapshot(): void {
 }
 
 function segLabelForMedia(snapshot: PlaybackSnapshot): string {
-  if (snapshot.totalSegments <= 0) return "DomVox Read Aloud";
+  if (snapshot.totalSegments <= 0) return "ReadLayout Aloud";
   return `Segment ${Math.max(1, snapshot.activeIndex + 1)} / ${snapshot.totalSegments} (${snapshot.activeKind ?? "text"})`;
 }
 

@@ -1,34 +1,55 @@
-# DomVox Chrome Extension — Privacy Policy
+# ReadLayout Aloud Privacy Policy
 
 **Last updated:** 2026-12-28
 
-DomVox ("Layout-Aware Read Aloud") is designed to run **100% locally in your browser**.
+Canonical public policy: https://readlayout.flexison.com/privacy/
 
-## Data Collection & Transmission
-- **No personal data or telemetry is collected.** DomVox does not operate any backend server, analytics service, or crash reporter.
-- **No webpage content leaves your device.** Article text, HTML tables, math formulas, highlighted selections, Markdown files, PDFs, and synthesized audio are processed strictly inside your browser using local WebGPU / WebAssembly runtimes.
+ReadLayout Aloud is a Chrome extension that reads page content aloud. It is designed to run locally in your browser.
 
-## Network Requests
-DomVox only connects to the following public origins:
-- **`https://huggingface.co` / `https://*.huggingface.co` / `https://*.hf.co`:** To download open-source model weight data files (e.g., `Qwen3.5-0.8B` ONNX weights, `NeuTTS Mini 1` GGUF/voice files, or `Supertonic-3` ONNX weights) once into your browser's local Cache Storage. All executable JavaScript and WebAssembly runtimes are bundled inside the extension package itself.
-- **User-requested PDF origins (optional):** Only if you open a remote PDF in the DomVox Document Reader and explicitly click *"Grant site permission & load PDF"*, Chrome requests temporary access to fetch that PDF file directly into local memory.
+## What the extension handles
 
-## Local Storage
-- `chrome.storage.local` stores only your local preferences (reading mode, selected TTS engine, voice, language, pause/speed values, and Student ONNX model repo ID).
-- Browser Cache Storage stores downloaded model weight files locally so they work offline on repeat visits. You can clear them at any time via Chrome site data / extension removal.
+When you ask it to read, the extension processes website content on the current page: article text, tables, math, highlighted selections, Markdown, and PDFs. Chrome treats website content as user data even when it never leaves the device.
 
-## Permissions Rationale
-- `activeTab` & `scripting`: Injects the DOM extractor only when you click the toolbar icon, press the shortcut (`Alt+Shift+R`), or pick a DomVox context menu item.
-- `offscreen`: Runs local WebGPU/WASM inference workers and Web Audio playback cleanly across tab switches.
-- `storage`: Saves your local playback settings.
-- `contextMenus`: Adds *Read article*, *Read selection*, *Read from here*, and *Read this element only* to the right-click menu.
-- `optional_host_permissions`: Requested only on demand when fetching a cross-origin PDF in the built-in Reader tab.
+## What we do not collect
 
-## Third-Party Software & Model Licenses
-- **Qwen3.5-0.8B** (`Qwen/Qwen3.5-0.8B`, fine-tuned weights): Apache License 2.0.
-- **NeuTTS Mini 1** (`brevitech/neutts-mini-1-web`): NeuTTS Open License 1.1.
-- **Supertonic-3** (`Supertone/supertonic-3`): Model weights fetched directly from Hugging Face Hub under their upstream license.
-- **ONNX Runtime Web**, **Transformers.js**, and **PDF.js**: MIT / Apache License 2.0.
+- No account, login, or personal profile.
+- No analytics, telemetry, advertising, or crash reporter.
+- No sale or sharing of page content with the developer.
+- No webpage content is sent to a ReadLayout Aloud server.
+
+## Network requests
+
+The extension contacts public Hugging Face hosts only to download open model weight files:
+
+- `https://huggingface.co`
+- `https://*.huggingface.co`
+- `https://*.hf.co`
+
+Those downloads are model data, such as ONNX or GGUF weights. Executable JavaScript and WebAssembly runtimes are bundled inside the extension package. After the first download, weights are stored in the browser Cache Storage for later local use.
+
+If you open a remote PDF in the built-in reader and grant site permission, Chrome may fetch that PDF directly into local memory. The file is not sent to a ReadLayout Aloud server.
+
+## Local storage
+
+- `chrome.storage.local` stores playback preferences such as voice, speed, and reading mode.
+- Browser Cache Storage stores downloaded model files. You can clear them by removing the extension or clearing extension site data.
+
+## Permissions
+
+- `activeTab` and `scripting`: read the page only after you click the toolbar icon, use a shortcut, or choose a context-menu action.
+- `offscreen`: run local speech and audio playback across tab switches.
+- `storage`: save local settings.
+- `contextMenus`: offer read actions on right-click.
+- Host permissions for Hugging Face: download model weight files.
+- Optional host permissions: requested only when you ask the reader to load a cross-origin PDF.
+
+## Third-party software and model licenses
+
+- Qwen3.5-0.8B fine-tuned weights: Apache License 2.0.
+- NeuTTS Mini 1 (`brevitech/neutts-mini-1-web`): NeuTTS Open License 1.1.
+- Supertonic-3 (`Supertone/supertonic-3`): weights fetched from Hugging Face Hub under their upstream license.
+- ONNX Runtime Web, Transformers.js, and PDF.js: MIT / Apache License 2.0.
 
 ## Contact
-For questions or issues, please open an issue in the DomVox project repository.
+
+For privacy questions, open an issue at https://github.com/sor0ush/ReadLayoutAloud/issues.

@@ -643,8 +643,12 @@ describe("Extension dist artifact checks", () => {
 
     // Ensure Chrome Web Store manifest excludes brevitech-tools remote code host.
     const manifest = JSON.parse(readFileSync(join(distDir, "manifest.json"), "utf-8")) as {
+      name?: string;
+      homepage_url?: string;
       host_permissions?: string[];
     };
+    expect(manifest.name).toBe("ReadLayout Aloud");
+    expect(manifest.homepage_url).toBe("https://readlayout.flexison.com/");
     expect(manifest.host_permissions ?? []).not.toContain("https://brevitech-tools.static.hf.space/*");
 
     // Ensure NeuTTS worker uses bundled local .wasm under chrome-extension: + instantiateWasm.
@@ -682,6 +686,8 @@ describe("Extension dist artifact checks", () => {
     expect(studentBundle).not.toContain("detectWebGpuF16Available");
 
     const popupHtml = readFileSync(join(distDir, "popup.html"), "utf-8");
+    expect(popupHtml).toContain("ReadLayout Aloud");
+    expect(popupHtml).not.toContain("DomVox");
     expect(popupHtml).toContain("q4 ONNX");
     expect(popupHtml).not.toContain("q4f16 ONNX");
   });

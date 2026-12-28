@@ -44,23 +44,23 @@ function updateExtensionBadge(snapshot: PlaybackSnapshot): void {
   if (!chrome.action) return;
   const num = snapshot.activeIndex >= 0 ? snapshot.activeIndex + 1 : 0;
   const progress = snapshot.totalSegments > 0 ? ` (${num}/${snapshot.totalSegments})` : "";
-  const label = snapshot.title || "DomVox";
+  const label = snapshot.title || "ReadLayout Aloud";
 
   if (snapshot.playbackState === "playing") {
     void chrome.action.setBadgeText({ text: "▶" });
     void chrome.action.setBadgeBackgroundColor({ color: "#2563eb" });
-    void chrome.action.setTitle({ title: `DomVox Playing: ${label}${progress}` });
+    void chrome.action.setTitle({ title: `ReadLayout Aloud Playing: ${label}${progress}` });
   } else if (snapshot.playbackState === "loading") {
     void chrome.action.setBadgeText({ text: "…" });
     void chrome.action.setBadgeBackgroundColor({ color: "#2563eb" });
-    void chrome.action.setTitle({ title: `DomVox Loading: ${label}${progress}` });
+    void chrome.action.setTitle({ title: `ReadLayout Aloud Loading: ${label}${progress}` });
   } else if (snapshot.playbackState === "paused") {
     void chrome.action.setBadgeText({ text: "||" });
     void chrome.action.setBadgeBackgroundColor({ color: "#d97706" });
-    void chrome.action.setTitle({ title: `DomVox Paused: ${label}${progress}` });
+    void chrome.action.setTitle({ title: `ReadLayout Aloud Paused: ${label}${progress}` });
   } else {
     void chrome.action.setBadgeText({ text: "" });
-    void chrome.action.setTitle({ title: "DomVox — Read Aloud" });
+    void chrome.action.setTitle({ title: "ReadLayout Aloud" });
   }
 }
 
@@ -168,7 +168,7 @@ async function startReadFromTab(
 
   const url = tab.url ?? "";
   if (isRestrictedUrl(url)) {
-    throw new Error("Chrome blocks extensions on this internal page. Open a regular webpage or use DomVox Document Reader.");
+    throw new Error("Chrome blocks extensions on this internal page. Open a regular webpage or use the ReadLayout Aloud Document Reader.");
   }
 
   if (PDF_URL_RE.test(url)) {
@@ -181,7 +181,7 @@ async function startReadFromTab(
   } else {
     const injected = await ensureContentScriptInjected(tab.id);
     if (!injected) {
-      throw new Error("Could not inject DomVox into this tab. Refresh the page and try again.");
+      throw new Error("Could not inject ReadLayout Aloud into this tab. Refresh the page and try again.");
     }
   }
 
@@ -266,22 +266,22 @@ function registerContextMenus(): void {
   chrome.contextMenus.removeAll(() => {
     chrome.contextMenus.create({
       id: "domvox-read-article",
-      title: "DomVox: Read article",
+      title: "ReadLayout Aloud: Read article",
       contexts: ["page"],
     });
     chrome.contextMenus.create({
       id: "domvox-read-selection",
-      title: "DomVox: Read selection",
+      title: "ReadLayout Aloud: Read selection",
       contexts: ["selection"],
     });
     chrome.contextMenus.create({
       id: "domvox-read-from-here",
-      title: "DomVox: Read from here",
+      title: "ReadLayout Aloud: Read from here",
       contexts: ["page", "selection"],
     });
     chrome.contextMenus.create({
       id: "domvox-read-element",
-      title: "DomVox: Read this element only",
+      title: "ReadLayout Aloud: Read this element only",
       contexts: ["page", "selection"],
     });
   });

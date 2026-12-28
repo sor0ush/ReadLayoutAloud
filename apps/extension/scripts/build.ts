@@ -265,7 +265,7 @@ async function main(): Promise<void> {
   copyFileSync(neuttsWasmCached, join(neuttsDst, "neutts-web.wasm"));
 
   const distBytes = getDirSizeBytes(distDir);
-  console.log(`DomVox MV3 extension built cleanly -> apps/extension/dist/ (${formatMiB(distBytes)})`);
+  console.log(`ReadLayout Aloud MV3 extension built cleanly -> apps/extension/dist/ (${formatMiB(distBytes)})`);
 
   // 9. Optional Chrome Web Store / Edge Add-ons ZIP archive (--zip).
   if (process.argv.includes("--zip")) {
@@ -273,7 +273,7 @@ async function main(): Promise<void> {
       version?: string;
     };
     const version = manifest.version ?? "0.1.0";
-    const zipName = `domvox-extension-v${version}.zip`;
+    const zipName = `readlayout-aloud-v${version}.zip`;
     const zipPath = join(extRoot, zipName);
     if (existsSync(zipPath)) {
       rmSync(zipPath, { force: true });
