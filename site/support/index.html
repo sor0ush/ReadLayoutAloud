@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Support — ReadLayout Aloud</title>
+    <meta name="description" content="Install notes, limits, and support for ReadLayout Aloud." />
+    <link rel="icon" href="/assets/mark.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/assets/styles.css" />
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="wrap nav">
+        <a class="brand" href="/">
+          <img src="/assets/mark.svg" alt="" />
+          ReadLayout Aloud
+        </a>
+        <nav class="nav-links" aria-label="Primary">
+          <a href="/privacy/">Privacy</a>
+          <a href="/support/">Support</a>
+          <a href="https://github.com/sor0ush/ReadLayoutAloud">GitHub</a>
+        </nav>
+      </div>
+    </header>
+
+    <main class="wrap section">
+      <article class="prose-card">
+        <div class="kicker">Support</div>
+        <h1>Install and known limits</h1>
+        <p>
+          The Chrome Web Store listing is not public yet. Until then, the extension can be loaded
+          unpacked from a local build for testing.
+        </p>
+
+        <h2>First run</h2>
+        <p>
+          The first read may take longer because the browser downloads local model files from Hugging Face.
+          Later visits reuse the cached files. Keep the tab open until audio starts.
+        </p>
+
+        <h2>How to read a page</h2>
+        <ul>
+          <li>Click the toolbar icon, or press <strong>Alt+Shift+R</strong>.</li>
+          <li>Highlight text to read only the selection.</li>
+          <li>Right-click for Read article, Read selection, Read from here, or Read this element only.</li>
+        </ul>
+
+        <h2>Pages that cannot be read</h2>
+        <p>
+          Chrome blocks extensions on internal pages such as <code>chrome://</code> and the Chrome Web Store.
+          Some PDFs need the built-in reader and an optional site-permission prompt.
+        </p>
+
+        <h2>Get help</h2>
+        <p>
+          Report bugs and page-specific reading issues at
+          <a href="https://github.com/sor0ush/ReadLayoutAloud/issues">github.com/sor0ush/ReadLayoutAloud/issues</a>.
+        </p>
+      </article>
+    </main>
+
+    <footer class="site-footer">
+      <div class="wrap footer-row">
+        <span>ReadLayout Aloud</span>
+        <div class="footer-links">
+          <a href="/">Home</a>
+          <a href="/privacy/">Privacy</a>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>

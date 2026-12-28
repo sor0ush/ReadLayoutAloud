@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>ReadLayout Aloud — Tables, math, and articles spoken locally</title>
+    <meta name="description" content="ReadLayout Aloud reads page layout, including tables and formulas, as natural spoken prose. Processing stays in Chrome." />
+    <link rel="icon" href="/assets/mark.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/assets/styles.css" />
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="wrap nav">
+        <a class="brand" href="/">
+          <img src="/assets/mark.svg" alt="" />
+          ReadLayout Aloud
+        </a>
+        <nav class="nav-links" aria-label="Primary">
+          <a href="/privacy/">Privacy</a>
+          <a href="/support/">Support</a>
+          <a href="https://github.com/sor0ush/ReadLayoutAloud">GitHub</a>
+        </nav>
+      </div>
+    </header>
+
+    <main class="wrap">
+      <section class="hero">
+        <div>
+          <div class="kicker">Layout-aware read aloud</div>
+          <h1>Hear the table, not a pile of cells.</h1>
+          <p class="lede">
+            ReadLayout Aloud reads articles, HTML tables, math, Markdown, and PDFs in Chrome.
+            Structured blocks become natural spoken prose. The work stays on your device.
+          </p>
+          <div class="actions">
+            <a class="btn btn-primary" href="/support/">How to install</a>
+            <a class="btn btn-secondary" href="/privacy/">Privacy policy</a>
+          </div>
+        </div>
+        <aside class="preview" aria-label="Example table rewritten as spoken prose">
+          <strong>Q3 plan comparison</strong>
+          <table>
+            <thead>
+              <tr><th>Plan</th><th>Price</th><th>Storage</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>Starter</td><td>$12</td><td>10 GB</td></tr>
+              <tr><td>Team</td><td>$29</td><td>100 GB</td></tr>
+            </tbody>
+          </table>
+          <p class="spoken">
+            Here we have a pricing table. Starter costs twelve dollars and includes ten gigabytes.
+            Team costs twenty-nine dollars and includes one hundred gigabytes.
+          </p>
+        </aside>
+      </section>
+
+      <section class="section grid">
+        <article class="card">
+          <h3>Reads layout</h3>
+          <p>Tables, formulas, lists, and article chrome are treated differently, so a pricing grid is not spoken as a jumble of numbers.</p>
+        </article>
+        <article class="card">
+          <h3>Stays local</h3>
+          <p>Page text and audio are processed in the browser. There is no account, no analytics backend, and no page upload.</p>
+        </article>
+        <article class="card">
+          <h3>Works on real pages</h3>
+          <p>Use it on articles, highlighted selections, Markdown files, and PDFs, with pause, rewind, and speed from 0.5x to 2x.</p>
+        </article>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="wrap footer-row">
+        <span>ReadLayout Aloud</span>
+        <div class="footer-links">
+          <a href="/privacy/">Privacy</a>
+          <a href="/support/">Support</a>
+          <a href="https://github.com/sor0ush/ReadLayoutAloud">Source</a>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>
