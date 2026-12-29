@@ -18,6 +18,8 @@ import {
   extractSingleElementSegment,
 } from "../src/content/selectionExtractor.ts";
 import { groupPdfPagesToBlocks, pdfBlocksToSegments } from "../src/reader/pdfExtractor.ts";
+import { PlaybackQueueController } from "../../workbench/src/audio/player.ts";
+import type { TtsManager } from "../../workbench/src/tts/ttsManager.ts";
 import {
   SPEED_SNAP_STOPS,
   clampExtensionSpeed,
@@ -982,6 +984,135 @@ describe("v0.1 roadmap features: model registry, auto language, and onboarding s
     highlightPageSegment(document, null, false, false);
     expect(table.getAttribute("data-domvox-active")).toBeNull();
     expect(table.getAttribute("data-domvox-rewriting")).toBeNull();
+  });
+
+  test("reads nested Wikipedia infobox tables cleanly without header repetition or column explosion", () => {
+    const html = `
+      <main id="mw-content-text"><div class="mw-parser-output">
+        <h1>Battaglia di Isso</h1>
+        <table class="infobox sinottico">
+          <tbody>
+            <tr><th colspan="2">Battaglia di Isso<br/>parte della campagna persiana di Alessandro Magno</th></tr>
+            <tr><td colspan="2">Mosaico della battaglia di Isso (Museo Archeologico Nazionale di Napoli)<sup>[1]</sup></td></tr>
+            <tr><th>Data</th><td>5 novembre 333 a.C.</td></tr>
+            <tr><th>Luogo</th><td>Isso,<sup>[2]</sup> Turchia</td></tr>
+            <tr><th>Esito</th><td>vittoria macedone</td></tr>
+            <tr><th colspan="2">Schieramenti</th></tr>
+            <tr><td colspan="2"><table><tbody><tr><td>Regno di Macedonia</td><td>Impero Persiano</td></tr></tbody></table></td></tr>
+            <tr><th colspan="2">Comandanti</th></tr>
+            <tr><td colspan="2"><table><tbody><tr><td>Alessandro Magno</td><td>Dario III di Persia</td></tr></tbody></table></td></tr>
+            <tr><th colspan="2">Effettivi</th></tr>
+            <tr><td colspan="2"><table><tbody><tr><td>40000 totali (35000 fanti e 5000 cavalieri)</td><td>100000 tra fanti e cavalieri<sup>[3]</sup></td></tr></tbody></table></td></tr>
+            <tr><th colspan="2">Perdite</th></tr>
+            <tr><td colspan="2"><table><tbody><tr><td>7000</td><td>30000 (molti altri durante la ritirata)</td></tr></tbody></table></td></tr>
+          </tbody>
+        </table>
+        <p>La battaglia di Isso si svolse nell'Anatolia meridionale nel novembre del 333 a.C.</p>
+      </div></main>
+    `;
+    const { window, document } = makeDoc(html);
+    const res = withHappyDomGlobals(window, () =>
+      walkRealWebDocument(document, "isso-test", "detailed"),
+    );
+    const tableSeg = res.segments.find((s) => s.kind === "table");
+    expect(tableSeg).toBeDefined();
+    const spoken = res.baselineSpokenBySegId[tableSeg!.segment_id] ?? "";
+    expect(spoken.length).toBeLessThan(700);
+    expect(spoken).not.toContain("Columns are");
+    expect(spoken).not.toContain("Column 3");
+    expect(spoken).not.toContain("not applicable");
+    expect(spoken).toContain("Data: 5 novembre 333 a.C.");
+    expect(spoken).toContain("Regno di Macedonia; Impero Persiano.");
+    expect(spoken).toContain("Alessandro Magno; Dario III di Persia.");
+    expect(spoken.split("parte della campagna persiana").length - 1).toBe(1);
+  });
+
+  test("PlaybackQueueController submits current high-priority segment before prefetching upcoming segments", async () => {
+    const calls: Array<{ segmentId: string; priority: string }> = [];
+    const prevWindow = (globalThis as { window?: unknown }).window;
+    const prevAudio = (globalThis as { Audio?: unknown }).Audio;
+    const fakeCtx = {
+      state: "running",
+      currentTime: 0,
+      destination: {},
+      async resume() {},
+      async close() {},
+      createBuffer() {
+        return { duration: 0.1, copyToChannel() {} };
+      },
+      createBufferSource() {
+        return {
+          buffer: null,
+          playbackRate: { value: 1, setValueAtTime() {} },
+          connect() {},
+          disconnect() {},
+          start() {},
+          stop() {},
+          onended: null,
+        };
+      },
+    };
+    (globalThis as { window?: unknown }).window = {
+      AudioContext: class {
+        constructor() {
+          return fakeCtx;
+        }
+      },
+    };
+    (globalThis as { Audio?: unknown }).Audio = undefined;
+
+    try {
+      const fakeTts = {
+        cancelPending() {},
+        getCachedEntry() { return null; },
+        async synthesizeSegment(
+          segmentId: string,
+          _text: string,
+          _settings: unknown,
+          priority: "high" | "prefetch",
+        ) {
+          calls.push({ segmentId, priority });
+          return {
+            key: segmentId,
+            segmentId,
+            pcm: new Float32Array(12),
+            sampleRate: 24000,
+            durationMs: 1,
+            latencyMs: 1,
+            engineId: "neutts-mini-1-wasm",
+          };
+        },
+      } as unknown as TtsManager;
+
+      const controller = new PlaybackQueueController(fakeTts, {
+        getItems: () => [
+          { segmentId: "seg-1", text: "Battaglia di Isso.", kind: "heading" },
+          { segmentId: "seg-2", text: "Very long table text.", kind: "table" },
+          { segmentId: "seg-3", text: "Paragraph three.", kind: "prose" },
+        ],
+        getSettings: () => ({
+          engineId: "neutts-mini-1-wasm",
+          language: "it",
+          voice: "giulia",
+          steps: 5,
+          speed: 1,
+          pauseMs: 260,
+        }),
+        canPrefetchItem: () => true,
+        onStateChange() {},
+        onActiveSegmentChange() {},
+      });
+
+      await controller.play(0);
+      controller.stop();
+
+      expect(calls[0]).toEqual({ segmentId: "seg-1", priority: "high" });
+      expect(calls.slice(1).every((c) => c.priority === "prefetch")).toBe(true);
+      expect(calls.some((c) => c.segmentId === "seg-2" && c.priority === "prefetch")).toBe(true);
+    } finally {
+      (globalThis as { window?: unknown }).window = prevWindow;
+      (globalThis as { Audio?: unknown }).Audio = prevAudio;
+    }
   });
 });
 
