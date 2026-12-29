@@ -205,6 +205,94 @@ function findPdfWorkerPath(): string {
   throw new Error("Could not locate pdfjs-dist pdf.worker.min.mjs.");
 }
 
+function walkTextFiles(dir: string, out: string[] = []): string[] {
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const full = join(dir, entry.name);
+    if (entry.isDirectory()) {
+      walkTextFiles(full, out);
+    } else if (entry.isFile() && /\.(?:m?js|html)$/i.test(entry.name)) {
+      out.push(full);
+    }
+  }
+  return out;
+}
+
+/**
+ * Chrome Web Store MV3 static scanners reject any compiled bundle containing
+ * remote `.mjs`/`.wasm` or CDN runtime URLs even inside unreachable fallback branches.
+ * Both NeuTTS and ORT WASM runtimes are bundled locally under `/vendor/neutts/` and `/ort/`.
+ */
+function sanitizeAndAuditDistForCws(targetDistDir: string): void {
+  const files = walkTextFiles(targetDistDir);
+  let totalReplacements = 0;
+
+  for (const file of files) {
+    let src = readFileSync(file, "utf-8");
+    const original = src;
+
+    src = src.replaceAll(
+      "https://brevitech-tools.static.hf.space/vendor/neutts/neutts-web.mjs",
+      "/vendor/neutts/neutts-web.mjs",
+    );
+    src = src.replaceAll(
+      "https://brevitech-tools.static.hf.space/vendor/neutts/neutts-web.wasm",
+      "/vendor/neutts/neutts-web.wasm",
+    );
+    src = src.replace(
+      /`https:\/\/cdn\.jsdelivr\.net\/npm\/onnxruntime-web@\$\{[^}]+\}\/dist\/`/g,
+      '"/ort/"',
+    );
+    src = src.replace(
+      /["'`]https:\/\/cdn\.jsdelivr\.net\/npm\/onnxruntime-web[^"'`]*["'`]/g,
+      '"/ort/"',
+    );
+
+    if (src !== original) {
+      writeFileSync(file, src, "utf-8");
+      totalReplacements += 1;
+    }
+  }
+
+  const forbiddenPatterns: Array<{ label: string; regex: RegExp }> = [
+    { label: "cdn.jsdelivr.net", regex: /cdn\.jsdelivr\.net/i },
+    { label: "unpkg.com", regex: /unpkg\.com/i },
+    { label: "cdnjs.cloudflare.com", regex: /cdnjs\.cloudflare\.com/i },
+    { label: "brevitech-tools.static.hf.space", regex: /brevitech-tools\.static\.hf\.space/i },
+    {
+      label: "remote .js/.mjs/.wasm URL",
+      regex: /https?:\/\/[^\s"'`<>]+\.(?:m?js|wasm)(?:[?#][^\s"'`<>]*)?\b/i,
+    },
+  ];
+
+  const allowedDocUrls = new Set([
+    "https://github.com/huggingface/transformers.js",
+    "https://huggingface.co/docs/transformers.js",
+  ]);
+  const violations: string[] = [];
+  for (const file of files) {
+    const src = readFileSync(file, "utf-8");
+    for (const rule of forbiddenPatterns) {
+      const globalRe = new RegExp(rule.regex.source, rule.regex.flags.includes("g") ? rule.regex.flags : `${rule.regex.flags}g`);
+      for (const m of src.matchAll(globalRe)) {
+        if (rule.label === "remote .js/.mjs/.wasm URL" && allowedDocUrls.has(m[0])) {
+          continue;
+        }
+        const rel = file.slice(targetDistDir.length + 1);
+        violations.push(`${rel}: matched ${rule.label} -> ${m[0]}`);
+      }
+    }
+  }
+
+  if (violations.length > 0) {
+    throw new Error(
+      `CWS Remotely Hosted Code audit failed:\n${violations.map((v) => `  - ${v}`).join("\n")}`,
+    );
+  }
+  console.log(
+    `CWS RHC audit passed (${files.length} files scanned, ${totalReplacements} file(s) sanitized, 0 remote code URLs).`,
+  );
+}
+
 async function main(): Promise<void> {
   // 1. Run Vite multi-entry build (popup, offscreen, reader, background, workers).
   await runCmd(["bunx", "vite", "build"], extRoot);
@@ -270,6 +358,9 @@ async function main(): Promise<void> {
   mkdirSync(neuttsDst, { recursive: true });
   copyFileSync(neuttsModuleCached, join(neuttsDst, "neutts-web.mjs"));
   copyFileSync(neuttsWasmCached, join(neuttsDst, "neutts-web.wasm"));
+
+  // 8b. Strip unreachable CDN/remote runtime fallback URLs and fail on any remaining remote code URL.
+  sanitizeAndAuditDistForCws(distDir);
 
   const distBytes = getDirSizeBytes(distDir);
   console.log(`ReadLayout Aloud MV3 extension built cleanly -> apps/extension/dist/ (${formatMiB(distBytes)})`);

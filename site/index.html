@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>ReadLayout Aloud — Tables, math, and articles spoken locally</title>
-    <meta name="description" content="ReadLayout Aloud reads page layout, including tables and formulas, as natural spoken prose. Processing stays in Chrome." />
+    <meta name="description" content="Free, privacy-first Chrome extension that reads articles, HTML tables, math, Markdown, and PDFs as natural speech using fine-tuned local AI plus NeuTTS and Supertonic voices." />
     <link rel="icon" href="/assets/mark.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="/assets/styles.css" />
   </head>
@@ -16,6 +16,7 @@
           ReadLayout Aloud
         </a>
         <nav class="nav-links" aria-label="Primary">
+          <a href="/guide/">Guide</a>
           <a href="/privacy/">Privacy</a>
           <a href="/support/">Support</a>
           <a href="https://github.com/sor0ush/ReadLayoutAloud">GitHub</a>
@@ -26,15 +27,21 @@
     <main class="wrap">
       <section class="hero">
         <div>
-          <div class="kicker">Layout-aware read aloud</div>
+          <div class="kicker">Free · Private · 100% Local in Chrome</div>
           <h1>Hear the table, not a pile of cells.</h1>
           <p class="lede">
-            ReadLayout Aloud reads articles, HTML tables, math, Markdown, and PDFs in Chrome.
-            Structured blocks become natural spoken prose. The work stays on your device.
+            ReadLayout Aloud turns articles, HTML tables, math formulas, Markdown, and PDFs into
+            natural eyes-free speech — powered by our fine-tuned local <strong>Qwen3.5-0.8B</strong> ONNX
+            model and local neural voices like <strong>NeuTTS Mini 1</strong> and <strong>Supertonic 3</strong>.
           </p>
           <div class="actions">
-            <a class="btn btn-primary" href="/support/">How to install</a>
-            <a class="btn btn-secondary" href="/privacy/">Privacy policy</a>
+            <a class="btn btn-primary" href="/guide/">Watch demo &amp; guide</a>
+            <a class="btn btn-secondary" href="/support/">Install notes</a>
+          </div>
+          <div class="pill-strip">
+            <span class="pill is-accent">Zero Page Uploads</span>
+            <span class="pill">No Account or Fees</span>
+            <span class="pill">WebGPU + WASM</span>
           </div>
         </div>
         <aside class="preview" aria-label="Example table rewritten as spoken prose">
@@ -55,19 +62,80 @@
         </aside>
       </section>
 
-      <section class="section grid">
-        <article class="card">
-          <h3>Reads layout</h3>
-          <p>Tables, formulas, lists, and article chrome are treated differently, so a pricing grid is not spoken as a jumble of numbers.</p>
-        </article>
-        <article class="card">
-          <h3>Stays local</h3>
-          <p>Page text and audio are processed in the browser. There is no account, no analytics backend, and no page upload.</p>
-        </article>
-        <article class="card">
-          <h3>Works on real pages</h3>
-          <p>Use it on articles, highlighted selections, Markdown files, and PDFs, with pause, rewind, and speed from 0.5x to 2x.</p>
-        </article>
+      <section class="section">
+        <div class="section-head">
+          <div class="kicker">See It in Action</div>
+          <h2>From messy layout to clear spoken prose.</h2>
+          <p>Recorded in real Chrome with bundled NeuTTS Mini 1 audio. Zero third-party embeds or tracking.</p>
+        </div>
+        <div class="video-hero-card">
+          <video controls playsinline preload="metadata" poster="/assets/media/demo-action-poster.jpg">
+            <source src="/assets/media/demo-action.mp4" type="video/mp4" />
+            Your browser does not support HTML5 video.
+          </video>
+        </div>
+        <div class="actions" style="margin-top:16px;">
+          <a class="btn btn-secondary" href="/guide/#videos">Watch onboarding demo too &rarr;</a>
+        </div>
+      </section>
+
+      <section class="section">
+        <div class="section-head">
+          <div class="kicker">Inside the Extension</div>
+          <h2>Calm Editorial design, Light &amp; Dark.</h2>
+        </div>
+        <div class="shot-grid">
+          <figure class="shot-card">
+            <img src="/assets/images/action.png" alt="Real webpage with highlighted HTML table, open ReadLayout Aloud popup, and floating mini-player" loading="lazy" />
+            <figcaption><strong>Real-page playback</strong> — highlights tables and equations live alongside the popup and floating mini-player.</figcaption>
+          </figure>
+          <figure class="shot-card">
+            <img src="/assets/images/popup-themes.png" alt="ReadLayout Aloud popup in Light and Dark mode" loading="lazy" />
+            <figcaption><strong>Light &amp; Dark popups</strong> — Detailed or Summary mode, −5s rewind, and 0.5×–2× pitch-preserved speed.</figcaption>
+          </figure>
+          <figure class="shot-card">
+            <img src="/assets/images/onboarding.png" alt="First-run onboarding popup downloading models locally" loading="lazy" />
+            <figcaption><strong>Listen while downloading</strong> — NeuTTS unlocks first so you can test voice right away while Layout AI caches.</figcaption>
+          </figure>
+          <figure class="shot-card">
+            <img src="/assets/images/reader.png" alt="Built-in Document Reader displaying a local PDF" loading="lazy" />
+            <figcaption><strong>Built-in Document Reader</strong> — open local Markdown, TXT, HTML, and PDFs cleanly via PDF.js.</figcaption>
+          </figure>
+        </div>
+      </section>
+
+      <section class="section">
+        <div class="grid-4">
+          <article class="card">
+            <h3>Fine-tuned Layout AI</h3>
+            <p>Our open 4-bit Qwen3.5-0.8B model scores 68.7% on spoken clarity (+50.3 pts vs base) with 100% TTS hygiene.</p>
+          </article>
+          <article class="card">
+            <h3>Local Neural Voices</h3>
+            <p>Choose fast NeuTTS Mini 1 (~85 MB, 20 voices) or Supertonic 3 (31 languages + auto) — synthesized offline.</p>
+          </article>
+          <article class="card">
+            <h3>Strict Privacy</h3>
+            <p>Page text, selections, and audio stay inside Chrome. No account, no analytics backend, and no cloud upload.</p>
+          </article>
+          <article class="card">
+            <h3>Free &amp; Open</h3>
+            <p>Zero subscriptions and zero usage caps. Open extension source and open model weights on Hugging Face.</p>
+          </article>
+        </div>
+      </section>
+
+      <section class="section">
+        <div class="cta-banner">
+          <div>
+            <h3>Explore onboarding, benchmarks, and system requirements</h3>
+            <p>Everything you need to evaluate privacy, hardware support, and local model performance.</p>
+          </div>
+          <div class="actions">
+            <a class="btn btn-primary" href="/guide/">Open full guide</a>
+            <a class="btn btn-secondary" href="https://github.com/sor0ush/ReadLayoutAloud">View source</a>
+          </div>
+        </div>
       </section>
     </main>
 
@@ -75,6 +143,7 @@
       <div class="wrap footer-row">
         <span>ReadLayout Aloud</span>
         <div class="footer-links">
+          <a href="/guide/">Guide</a>
           <a href="/privacy/">Privacy</a>
           <a href="/support/">Support</a>
           <a href="https://github.com/sor0ush/ReadLayoutAloud">Source</a>

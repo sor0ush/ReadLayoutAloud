@@ -16,7 +16,8 @@
           ReadLayout Aloud
         </a>
         <nav class="nav-links" aria-label="Primary">
-          <a href="/privacy/">Privacy</a>
+          <a href="/guide/">Guide</a>
+          <a href="/privacy/" class="is-current">Privacy</a>
           <a href="/support/">Support</a>
           <a href="https://github.com/sor0ush/ReadLayoutAloud">GitHub</a>
         </nav>
@@ -27,7 +28,7 @@
       <article class="prose-card">
         <div class="kicker">Privacy policy</div>
         <h1>ReadLayout Aloud privacy policy</h1>
-        <p class="note">Last updated: 28 December 2026</p>
+        <p class="note">Last updated: 29 December 2026</p>
         <p>
           ReadLayout Aloud is a Chrome extension that reads page content aloud.
           It is designed to run locally in your browser.
@@ -74,7 +75,7 @@
         <ul>
           <li><strong>activeTab</strong> and <strong>scripting</strong>: read the page only after you click the toolbar icon, use a shortcut, or choose a context-menu action.</li>
           <li><strong>offscreen</strong>: run local speech and audio playback across tab switches.</li>
-          <li><strong>storage</strong>: save local settings.</li>
+          <li><strong>storage</strong> and <strong>unlimitedStorage</strong>: save local settings and keep downloaded model weights (~750 MB) cached locally without eviction.</li>
           <li><strong>contextMenus</strong>: offer read actions on right-click.</li>
           <li><strong>optional host permissions</strong>: requested only when you ask the reader to load a cross-origin PDF.</li>
         </ul>
@@ -98,6 +99,7 @@
         <span>ReadLayout Aloud</span>
         <div class="footer-links">
           <a href="/">Home</a>
+          <a href="/guide/">Guide</a>
           <a href="/support/">Support</a>
         </div>
       </div>

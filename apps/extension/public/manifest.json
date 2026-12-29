@@ -9,6 +9,7 @@
     "scripting",
     "offscreen",
     "storage",
+    "unlimitedStorage",
     "contextMenus"
   ],
   "host_permissions": [

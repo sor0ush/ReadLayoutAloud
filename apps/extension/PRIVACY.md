@@ -39,6 +39,7 @@ If you open a remote PDF in the built-in reader and grant site permission, Chrom
 - `activeTab` and `scripting`: read the page only after you click the toolbar icon, use a shortcut, or choose a context-menu action.
 - `offscreen`: run local speech and audio playback across tab switches.
 - `storage`: save local settings.
+- `unlimitedStorage`: prevent Chrome from evicting locally cached model weights (~750 MB) under disk pressure.
 - `contextMenus`: offer read actions on right-click.
 - Host permissions for Hugging Face: download model weight files.
 - Optional host permissions: requested only when you ask the reader to load a cross-origin PDF.

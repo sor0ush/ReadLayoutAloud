@@ -1,0 +1,376 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Guide, Demos &amp; Model Overview — ReadLayout Aloud</title>
+    <meta name="description" content="Watch ReadLayout Aloud in action, explore first-run onboarding, inspect fine-tuned Qwen3.5-0.8B ONNX benchmarks, privacy guarantees, and system requirements." />
+    <link rel="icon" href="/assets/mark.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/assets/styles.css" />
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="wrap nav">
+        <a class="brand" href="/">
+          <img src="/assets/mark.svg" alt="" />
+          ReadLayout Aloud
+        </a>
+        <nav class="nav-links" aria-label="Primary">
+          <a href="/guide/" class="is-current">Guide</a>
+          <a href="/privacy/">Privacy</a>
+          <a href="/support/">Support</a>
+          <a href="https://github.com/sor0ush/ReadLayoutAloud">GitHub</a>
+        </nav>
+      </div>
+    </header>
+
+    <main class="wrap">
+      <section class="guide-hero">
+        <div class="kicker">Guide &amp; Overview</div>
+        <h1>How ReadLayout Aloud works — free, private, and 100% local in Chrome.</h1>
+        <p class="lede">
+          Standard read-aloud tools flatten tables and mangle equations. ReadLayout Aloud pairs a fine-tuned
+          local <strong>Qwen3.5-0.8B</strong> ONNX model with local neural voices like <strong>NeuTTS Mini 1</strong>
+          and <strong>Supertonic 3</strong> so your pages are spoken naturally — without sending a single word to a server.
+        </p>
+        <div class="pill-strip">
+          <span class="pill is-accent">Free Forever</span>
+          <span class="pill">No Account or API Key</span>
+          <span class="pill">Zero Page Uploads</span>
+          <span class="pill">Works Offline After Setup</span>
+        </div>
+        <nav class="jump-bar" aria-label="Page sections">
+          <a href="#videos">Watch Demos</a>
+          <a href="#how-to-use">How to Use</a>
+          <a href="#models">Model &amp; Benchmarks</a>
+          <a href="#privacy-local">Privacy &amp; Free</a>
+          <a href="#requirements">System Requirements</a>
+        </nav>
+      </section>
+
+      <section class="section" id="videos">
+        <div class="section-head">
+          <div class="kicker">Video Walkthroughs</div>
+          <h2>See it live — recorded in real Chrome.</h2>
+          <p>Both demos play directly from this site with zero third-party video embeds or tracking cookies. Speech is synthesized locally using the extension&rsquo;s built-in NeuTTS Mini 1 engine.</p>
+        </div>
+
+        <div class="video-grid">
+          <article class="video-card">
+            <video controls playsinline preload="metadata" poster="/assets/media/demo-action-poster.jpg">
+              <source src="/assets/media/demo-action.mp4" type="video/mp4" />
+              Your browser does not support HTML5 video.
+            </video>
+            <div class="video-meta">
+              <h3>1. Extension in Action — Tables &amp; Formulas</h3>
+              <p>Side-by-side view showing how an HTML comparison table and compound savings equation become natural eyes-free prose using our fine-tuned local model.</p>
+            </div>
+          </article>
+
+          <article class="video-card">
+            <video controls playsinline preload="metadata" poster="/assets/media/demo-onboarding-poster.jpg">
+              <source src="/assets/media/demo-onboarding.mp4" type="video/mp4" />
+              Your browser does not support HTML5 video.
+            </video>
+            <div class="video-meta">
+              <h3>2. First-Run Onboarding — Listen While Downloading</h3>
+              <p>Watch the one-time local download into Chrome Cache Storage. The lightweight NeuTTS voice unlocks first so you can listen immediately while the Layout AI model finishes.</p>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <section class="section" id="how-to-use">
+        <div class="section-head">
+          <div class="kicker">Step-by-Step Instructions</div>
+          <h2>Up and listening in minutes.</h2>
+          <p>Every workflow runs locally in Chrome and works across articles, highlighted selections, Markdown files, and PDFs.</p>
+        </div>
+
+        <div class="step-row">
+          <div class="step-text">
+            <div class="step-badge"><span class="step-num">1</span> First-Run Setup</div>
+            <h3>Download once directly into Chrome.</h3>
+            <p>Open the extension popup and choose the setup that fits your device:</p>
+            <ul>
+              <li><strong>Download Voice &amp; Layout AI (~750 MB, Recommended):</strong> installs NeuTTS Mini 1 (~85 MB) and our fine-tuned Qwen3.5-0.8B <code>q4</code> layout model (~667 MB).</li>
+              <li><strong>Voice Only (~85 MB):</strong> lightweight setup using deterministic structural extraction for tables and formulas.</li>
+              <li><strong>Test right away:</strong> click <em>Test Voice &amp; Table Sample</em> as soon as the voice engine finishes — even while Layout AI is still downloading.</li>
+            </ul>
+          </div>
+          <div class="step-media">
+            <img src="/assets/images/onboarding.png" alt="ReadLayout Aloud first-run onboarding popup showing Voice Engine ready and Layout AI downloading at 62%" loading="lazy" />
+          </div>
+        </div>
+
+        <div class="step-row is-flip">
+          <div class="step-text">
+            <div class="step-badge"><span class="step-num">2</span> Web Reading</div>
+            <h3>Articles, tables, equations, and selections.</h3>
+            <p>Click <strong>Read Article</strong> or press <strong>Alt+Shift+R</strong> on any page. The local DOM extractor skips navbars, cookie banners, ads, and footers, then highlights each block as it speaks.</p>
+            <ul>
+              <li><strong>Right-click actions:</strong> Read article, Read selection, Read from here, or Read this element only.</li>
+              <li><strong>Live controls:</strong> pause/resume (<strong>Alt+Shift+P</strong>), rewind <strong>-5s</strong>, previous/next block, <strong>0.5×–2×</strong> pitch-preserved speed, and <strong>Detailed / Summary</strong> mode.</li>
+              <li><strong>Click any block</strong> on the page to jump straight to it.</li>
+            </ul>
+          </div>
+          <div class="step-media">
+            <img src="/assets/images/action.png" alt="Real webpage showing highlighted solar comparison table, open ReadLayout Aloud popup with AI Rewrite prose, and floating mini-player" loading="lazy" />
+          </div>
+        </div>
+
+        <div class="step-row">
+          <div class="step-text">
+            <div class="step-badge"><span class="step-num">3</span> Documents &amp; PDFs</div>
+            <h3>Open local Markdown, TXT, HTML, or PDFs.</h3>
+            <p>Launch the built-in <strong>Document Reader</strong> from the popup footer for distraction-free reading on a calm 64-character editorial page powered locally by PDF.js.</p>
+            <ul>
+              <li>Handles Chrome&rsquo;s native PDF viewer and web PDF.js viewers.</li>
+              <li>For cross-origin remote PDFs, Chrome asks for one-time site permission scoped solely to that PDF origin.</li>
+              <li>Follows Light, Dark, or system appearance across every surface.</li>
+            </ul>
+          </div>
+          <div class="step-media">
+            <img src="/assets/images/reader.png" alt="ReadLayout Aloud Document Reader displaying a local PDF with highlighted table block" loading="lazy" />
+          </div>
+        </div>
+
+        <div class="step-row is-flip">
+          <div class="step-text">
+            <div class="step-badge"><span class="step-num">4</span> Customization</div>
+            <h3>Switch voices, languages, and local AI checkpoints.</h3>
+            <p>Expand <strong>Voice &amp; Model Settings</strong> whenever you want more control:</p>
+            <ul>
+              <li>Toggle between <strong>NeuTTS Mini 1</strong> (fast, ~85 MB) and <strong>Supertonic 3</strong> (31 languages + auto).</li>
+              <li>Use <strong>Auto (detect page)</strong> to pick the right spoken language offline with Chrome&rsquo;s built-in detector.</li>
+              <li>Select curated Qwen3.5 ONNX presets, point to a compatible custom Hugging Face repo, or <strong>Clear</strong> cached weights in one click.</li>
+            </ul>
+          </div>
+          <div class="step-media">
+            <img src="/assets/images/settings.png" alt="ReadLayout Aloud Voice and Model Settings drawer showing TTS engine, Auto language, preset selector, and local cache controls" loading="lazy" />
+          </div>
+        </div>
+      </section>
+
+      <section class="section" id="models">
+        <div class="section-head">
+          <div class="kicker">Model Capability &amp; Evaluation</div>
+          <h2>A fine-tuned tiny model built specifically for listening.</h2>
+          <p>
+            General-purpose tiny models hallucinate numbers or read raw markup. Our open-weight
+            <strong>Qwen3.5-0.8B</strong> <code>q4</code> ONNX model (<code>Sor0ush/domvox-qwen3.5-0.8b-onnx</code>)
+            was fine-tuned on verified multi-teacher traces and guarded at runtime by deterministic numeric-parity
+            and TTS-hygiene checks.
+          </p>
+        </div>
+
+        <div class="metric-strip">
+          <div class="metric-card">
+            <div class="metric-val">68.7%</div>
+            <div class="metric-lbl">Judge spoken clarity pass rate (vs 18.4% base model)</div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-val">+50.3 pts</div>
+            <div class="metric-lbl">Gain over zero-shot Qwen3.5-0.8B (McNemar p &lt; 10<sup>-6</sup>)</div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-val">100.0%</div>
+            <div class="metric-lbl">TTS hygiene (no stray markdown, LaTeX, or code tags)</div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-val">$0</div>
+            <div class="metric-lbl">Inference cost — runs entirely inside your browser</div>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Backend (held-out test split, n = 185)</th>
+                <th class="num">Spoken Clarity Judge</th>
+                <th class="num">Numeric Parity</th>
+                <th class="num">TTS Hygiene</th>
+                <th class="num">Runtime Cost</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Naive JS Baseline (raw cell dump)</td>
+                <td class="num">0.0%</td>
+                <td class="num">95.1%</td>
+                <td class="num">100.0%</td>
+                <td class="num">$0.00</td>
+              </tr>
+              <tr>
+                <td>Base Qwen3.5-0.8B (zero-shot)</td>
+                <td class="num">18.4%</td>
+                <td class="num">47.0%</td>
+                <td class="num">96.2%</td>
+                <td class="num">$0.00</td>
+              </tr>
+              <tr class="is-highlight">
+                <td>ReadLayout Aloud Fine-Tuned ONNX (local)</td>
+                <td class="num">68.7%</td>
+                <td class="num">89.7%</td>
+                <td class="num">100.0%</td>
+                <td class="num">$0.00</td>
+              </tr>
+              <tr>
+                <td>Frontier Cloud Teacher (GLM-5.4 reference)</td>
+                <td class="num">92.4%</td>
+                <td class="num">99.5%</td>
+                <td class="num">100.0%</td>
+                <td class="num">Cloud API ($1.10 / 185)</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="note" style="margin-top:10px;">
+          Slice performance for the fine-tuned ONNX checkpoint: <strong>Detailed tables</strong> 79.6% Judge / 86.0% numeric parity;
+          <strong>Math equations</strong> 64.3% Judge / 97.6% numeric parity; <strong>Summary tables</strong> 52.0% Judge / 90.0% numeric parity.
+          Benchmark ran the exported 4-bit <code>q4f16</code> graph on CUDA; the browser release ships the equivalent <code>q4</code> split graph for WebGPU (no <code>shader-f16</code> required) and WASM CPU. If rewriting takes longer than 2 seconds, a calm status lets you wait or click <em>Read basic now</em> immediately.
+        </p>
+
+        <h3 style="margin:28px 0 12px;font-size:22px;">Local Neural Voice Engines</h3>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Engine</th>
+                <th class="num">Download</th>
+                <th>Runtime</th>
+                <th>Audio</th>
+                <th>Voices &amp; Languages</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr class="is-highlight">
+                <td>NeuTTS Mini 1 (Default)</td>
+                <td class="num">~85 MB</td>
+                <td>Bundled WASM (Q8_0 GGUF)</td>
+                <td>24 kHz mono</td>
+                <td>20 voices · 8 languages (EN, DE, ES, FR, IT, PT, KO, ZH)</td>
+              </tr>
+              <tr>
+                <td>Supertonic 3 (Optional)</td>
+                <td class="num">~398 MB</td>
+                <td>ONNX WebGPU / WASM</td>
+                <td>44.1 kHz mono</td>
+                <td>10 voice styles · 31 languages + auto</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="section" id="privacy-local">
+        <div class="section-head">
+          <div class="kicker">Privacy-First, Free &amp; Open</div>
+          <h2>Your reading stays yours.</h2>
+          <p>ReadLayout Aloud has no backend server, no subscription, no character limit, and no telemetry.</p>
+        </div>
+
+        <div class="grid-2">
+          <div class="callout-panel is-teal">
+            <h3>Always stays on your device</h3>
+            <ul>
+              <li><strong>Article text, tables, and formulas</strong> never leave Chrome.</li>
+              <li><strong>Highlighted selections, Markdown, and local PDFs</strong> stay in browser memory.</li>
+              <li><strong>Synthesized speech audio</strong> is generated and played locally via Web Audio API.</li>
+              <li><strong>Preferences &amp; cached weights</strong> live only in <code>chrome.storage.local</code> and Cache Storage.</li>
+              <li><strong>Zero accounts, zero ads, zero analytics, zero usage caps.</strong></li>
+            </ul>
+          </div>
+          <div class="callout-panel">
+            <h3>Only network access</h3>
+            <ul>
+              <li><strong>Open model weights:</strong> downloads ONNX / GGUF data files from Hugging Face on first use (never executable remote code — all JS/WASM runtimes are bundled inside the extension).</li>
+              <li><strong>Remote PDFs (optional):</strong> fetched directly into local memory only if you click <em>Grant site permission &amp; load PDF</em> for that origin.</li>
+              <li><strong>100% offline afterward:</strong> once cached, disconnect from the internet and keep reading.</li>
+              <li><strong>Full transparency:</strong> inspect every line in the <a href="https://github.com/sor0ush/ReadLayoutAloud">public repository</a> and <a href="/privacy/">privacy policy</a>.</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <section class="section" id="requirements">
+        <div class="section-head">
+          <div class="kicker">System Requirements</div>
+          <h2>Runs smoothly on everyday laptops.</h2>
+          <p>No dedicated GPU or cloud subscription required. WebGPU accelerates Layout AI rewriting when available; WASM CPU and Voice Only modes cover older hardware.</p>
+        </div>
+
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Requirement</th>
+                <th>Minimum</th>
+                <th>Recommended</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Browser</strong></td>
+                <td>Desktop Chrome / Chromium 120+</td>
+                <td>Latest Google Chrome (with WebGPU enabled)</td>
+              </tr>
+              <tr>
+                <td><strong>OS</strong></td>
+                <td>macOS, Windows, Linux, or ChromeOS</td>
+                <td>Apple Silicon Mac, Windows 11, or modern Linux</td>
+              </tr>
+              <tr>
+                <td><strong>GPU / CPU</strong></td>
+                <td>Modern multi-core CPU (WASM fallback or Voice Only)</td>
+                <td>Any WebGPU GPU (no <code>shader-f16</code> required)</td>
+              </tr>
+              <tr>
+                <td><strong>RAM</strong></td>
+                <td>8 GB (Voice Only runs comfortably on less)</td>
+                <td>16 GB (Layout AI auto-unloads after 10 min idle)</td>
+              </tr>
+              <tr>
+                <td><strong>Disk / Cache</strong></td>
+                <td>~100 MB (Voice Only)</td>
+                <td>~850 MB–1 GB (Voice + Layout AI) · +~400 MB optional Supertonic 3</td>
+              </tr>
+              <tr>
+                <td><strong>Network</strong></td>
+                <td>One-time download of open weights</td>
+                <td>Broadband for initial setup; offline afterward</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="section">
+        <div class="cta-banner">
+          <div>
+            <h3>Ready to hear real web pages cleanly?</h3>
+            <p>Install notes, supported pages, and keyboard shortcuts are on the Support page.</p>
+          </div>
+          <div class="actions">
+            <a class="btn btn-primary" href="/support/">How to install</a>
+            <a class="btn btn-secondary" href="/privacy/">Read privacy policy</a>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="wrap footer-row">
+        <span>ReadLayout Aloud</span>
+        <div class="footer-links">
+          <a href="/">Home</a>
+          <a href="/guide/">Guide</a>
+          <a href="/privacy/">Privacy</a>
+          <a href="/support/">Support</a>
+          <a href="https://github.com/sor0ush/ReadLayoutAloud">Source</a>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>
