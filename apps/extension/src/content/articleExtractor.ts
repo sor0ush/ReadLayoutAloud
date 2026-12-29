@@ -538,9 +538,15 @@ export function injectDomvoxHighlightStyles(doc: Document): void {
       cursor: pointer;
     }
     [data-seg-id][data-domvox-active="true"] {
-      outline: 2px solid #2563eb !important;
+      outline: 2px solid rgba(15, 118, 110, 0.72) !important;
       outline-offset: 3px;
-      background-color: rgba(219, 234, 254, 0.55) !important;
+      background-color: rgba(15, 118, 110, 0.13) !important;
+    }
+    @media (prefers-color-scheme: dark) {
+      [data-seg-id][data-domvox-active="true"] {
+        outline-color: rgba(45, 164, 151, 0.78) !important;
+        background-color: rgba(45, 164, 151, 0.18) !important;
+      }
     }
   `;
   (doc.head ?? doc.body).appendChild(style);

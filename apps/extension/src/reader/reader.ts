@@ -5,22 +5,51 @@ import type {
   BackgroundRequest,
   ExtractedDocument,
   PlaybackSnapshot,
+  ThemePreference,
 } from "../shared/protocol.ts";
-import { loadSettings } from "../shared/settings.ts";
+import {
+  SETTINGS_STORAGE_KEY,
+  loadSettings,
+  normalizeSettings,
+  normalizeThemePreference,
+  saveSettings,
+} from "../shared/settings.ts";
+import { applyThemeToDocument } from "../shared/theme.ts";
 import { extractPdfFromArrayBuffer } from "./pdfExtractor.ts";
+
+const KIND_LABELS: Record<string, string> = {
+  heading: "Heading",
+  prose: "Paragraph",
+  table: "Table",
+  math: "Equation",
+  code: "Code",
+  list: "List",
+  caption: "Caption",
+};
+
+const SOURCE_MODE_LABELS: Record<string, string> = {
+  pdfjs: "Local PDF",
+  markdown: "Markdown",
+  article: "HTML",
+  selection: "Selection",
+  element: "Element",
+};
 
 const fileInput = document.getElementById("file-input") as HTMLInputElement;
 const dropzone = document.getElementById("dropzone") as HTMLDivElement;
 const statusEl = document.getElementById("status") as HTMLDivElement;
-const docTitleEl = document.getElementById("doc-title") as HTMLSpanElement;
+const docTitleEl = document.getElementById("doc-title") as HTMLElement;
+const docMetaEl = document.getElementById("doc-meta") as HTMLSpanElement;
 const docContainer = document.getElementById("doc-container") as HTMLElement;
 const btnReadAll = document.getElementById("btn-read-all") as HTMLButtonElement;
 const btnReadSel = document.getElementById("btn-read-sel") as HTMLButtonElement;
 const btnStop = document.getElementById("btn-stop") as HTMLButtonElement;
 const btnGrantPerm = document.getElementById("btn-grant-perm") as HTMLButtonElement;
+const selReaderTheme = document.getElementById("sel-reader-theme") as HTMLSelectElement;
 
 let loadedDoc: ExtractedDocument | null = null;
 let pendingRemotePdfUrl: string | null = null;
+let currentActiveSegId: string | null = null;
 
 function setStatus(msg: string): void {
   statusEl.textContent = msg;
@@ -30,37 +59,63 @@ function sendBg(msg: BackgroundRequest): Promise<Record<string, unknown>> {
   return chrome.runtime.sendMessage(msg) as Promise<Record<string, unknown>>;
 }
 
+function syncThemeUi(theme: ThemePreference): void {
+  applyThemeToDocument(theme);
+  selReaderTheme.value = theme;
+}
+
+function formatKicker(orderIndex: number, kind: string, active: boolean): string {
+  const kindLabel = KIND_LABELS[kind] ?? kind;
+  return active ? `${orderIndex + 1} · ${kindLabel} · Speaking now` : `${orderIndex + 1} · ${kindLabel}`;
+}
+
 function renderDocument(doc: ExtractedDocument): void {
   loadedDoc = doc;
+  currentActiveSegId = null;
   docTitleEl.textContent = doc.title;
+  const modeLabel = SOURCE_MODE_LABELS[doc.sourceMode] ?? doc.sourceMode;
+  docMetaEl.textContent = `${doc.segments.length} blocks · ${modeLabel}`;
   docContainer.innerHTML = "";
+  dropzone.classList.add("hidden");
   btnReadAll.disabled = doc.segments.length === 0;
   btnReadSel.disabled = doc.segments.length === 0;
   btnStop.disabled = doc.segments.length === 0;
 
   for (const seg of doc.segments) {
-    const card = document.createElement("div");
-    card.className = "segment";
-    card.dataset.readerSegId = seg.segment_id;
+    const block = document.createElement("div");
+    block.className = "segment";
+    block.dataset.readerSegId = seg.segment_id;
+    block.dataset.kind = seg.kind;
+    block.dataset.orderIndex = String(seg.order_index);
+    block.tabIndex = 0;
 
-    const meta = document.createElement("div");
-    meta.className = "seg-meta";
-    meta.textContent = `${seg.order_index + 1} · ${seg.kind}`;
-    card.appendChild(meta);
+    const kicker = document.createElement("div");
+    kicker.className = "seg-kicker";
+    kicker.textContent = formatKicker(seg.order_index, seg.kind, false);
+    block.appendChild(kicker);
 
     const body = document.createElement("div");
+    body.className = "seg-body";
     body.textContent = seg.plain_text;
-    card.appendChild(body);
+    block.appendChild(body);
 
-    card.addEventListener("click", () => {
+    const startFromBlock = (): void => {
       if (!loadedDoc) return;
       const startDoc: ExtractedDocument = { ...loadedDoc, startIndex: seg.order_index };
       void sendBg({ type: "DOMVOX_START_DOC", doc: startDoc });
+    };
+
+    block.addEventListener("click", startFromBlock);
+    block.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        startFromBlock();
+      }
     });
-    docContainer.appendChild(card);
+    docContainer.appendChild(block);
   }
 
-  setStatus(`Loaded ${doc.segments.length} segments (${doc.sourceMode}). Click any block to start listening.`);
+  setStatus(`Loaded ${doc.segments.length} blocks (${modeLabel}). Click any block to start listening.`);
 }
 
 async function loadLocalFile(file: File): Promise<void> {
@@ -145,7 +200,12 @@ async function loadRemotePdf(pdfUrl: string): Promise<void> {
     const buf = await res.arrayBuffer();
     const settings = await loadSettings();
     const docId = pdfUrl.replace(/[^a-z0-9]+/gi, "-").toLowerCase().slice(0, 48) || "remote-pdf";
-    const parsed = await extractPdfFromArrayBuffer(buf, docId, pdfUrl.split("/").pop() ?? "PDF", settings.readingMode);
+    const parsed = await extractPdfFromArrayBuffer(
+      buf,
+      docId,
+      pdfUrl.split("/").pop() ?? "PDF",
+      settings.readingMode,
+    );
     btnGrantPerm.classList.add("hidden");
     renderDocument({
       docId,
@@ -185,18 +245,32 @@ fileInput.addEventListener("change", () => {
   if (file) void loadLocalFile(file);
 });
 
-dropzone.addEventListener("dragover", (e) => {
+selReaderTheme.addEventListener("change", async () => {
+  const nextTheme = normalizeThemePreference(selReaderTheme.value);
+  syncThemeUi(nextTheme);
+  const current = await loadSettings();
+  const updated = await saveSettings({ ...current, theme: nextTheme });
+  void sendBg({ type: "DOMVOX_UPDATE_SETTINGS", settings: updated }).catch(() => {});
+});
+
+// Keep drag-and-drop working on both the dropzone and the full page after loading a file.
+document.addEventListener("dragover", (e) => {
   e.preventDefault();
   dropzone.classList.add("drag");
+  document.body.classList.add("drag-over");
 });
 
-dropzone.addEventListener("dragleave", () => {
-  dropzone.classList.remove("drag");
+document.addEventListener("dragleave", (e) => {
+  if (e.relatedTarget === null) {
+    dropzone.classList.remove("drag");
+    document.body.classList.remove("drag-over");
+  }
 });
 
-dropzone.addEventListener("drop", (e) => {
+document.addEventListener("drop", (e) => {
   e.preventDefault();
   dropzone.classList.remove("drag");
+  document.body.classList.remove("drag-over");
   const file = e.dataTransfer?.files?.[0];
   if (file) void loadLocalFile(file);
 });
@@ -239,14 +313,42 @@ chrome.runtime.onMessage.addListener((msg: unknown) => {
   ) {
     const snap = (msg as { snapshot?: PlaybackSnapshot }).snapshot;
     if (!snap) return;
-    for (const el of Array.from(docContainer.querySelectorAll(".segment"))) {
-      el.classList.toggle("active", el.getAttribute("data-reader-seg-id") === snap.activeSegmentId);
+    if (snap.theme) {
+      syncThemeUi(snap.theme);
     }
+    const nextActiveId = snap.activeSegmentId ?? null;
+    for (const el of Array.from(docContainer.querySelectorAll(".segment")) as HTMLElement[]) {
+      const segId = el.getAttribute("data-reader-seg-id");
+      const isActive = segId !== null && segId === nextActiveId;
+      el.classList.toggle("active", isActive);
+      const kicker = el.querySelector(".seg-kicker");
+      if (kicker) {
+        const orderIndex = Number.parseInt(el.dataset.orderIndex ?? "0", 10);
+        const kind = el.dataset.kind ?? "prose";
+        kicker.textContent = formatKicker(orderIndex, kind, isActive);
+      }
+      if (isActive && nextActiveId !== currentActiveSegId) {
+        el.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      }
+    }
+    currentActiveSegId = nextActiveId;
   }
 });
 
-const params = new URLSearchParams(window.location.search);
-const initialPdfUrl = params.get("pdfUrl");
-if (initialPdfUrl) {
-  void loadRemotePdf(initialPdfUrl);
+if (typeof chrome !== "undefined" && chrome.storage?.onChanged) {
+  chrome.storage.onChanged.addListener((changes, areaName) => {
+    if (areaName !== "local" || !changes[SETTINGS_STORAGE_KEY]) return;
+    const updated = normalizeSettings(changes[SETTINGS_STORAGE_KEY].newValue);
+    syncThemeUi(updated.theme);
+  });
 }
+
+void (async () => {
+  const settings = await loadSettings();
+  syncThemeUi(settings.theme);
+  const params = new URLSearchParams(window.location.search);
+  const initialPdfUrl = params.get("pdfUrl");
+  if (initialPdfUrl) {
+    void loadRemotePdf(initialPdfUrl);
+  }
+})();

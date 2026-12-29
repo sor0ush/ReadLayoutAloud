@@ -12,18 +12,22 @@ export interface FloatingPlayerCallbacks {
 const HOST_ID = "domvox-shadow-host";
 
 const SOURCE_BADGE_LABELS: Record<PlaybackSnapshot["activeRewriteSource"], string> = {
-  student_onnx: "Student ONNX",
+  student_onnx: "AI Rewrite",
   fallback_js: "Fallback · JS",
-  baseline_js: "JS Baseline",
+  baseline_js: "Standard",
   rewriting: "Rewriting…",
   direct: "Direct",
 };
 
+const BRAND_MARK_SVG = `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="4" height="10" rx="1.6" fill="currentColor"/><rect x="10" y="3.5" width="4" height="17" rx="1.6" fill="currentColor"/><rect x="17" y="5.5" width="4" height="13" rx="1.6" fill="currentColor"/></svg>`;
+const PLAY_ICON_SVG = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 4 12 8-12 8V4Z"/></svg>`;
+const PAUSE_ICON_SVG = `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>`;
+
 export class FloatingPlayerOverlay {
   private host: HTMLDivElement | null = null;
   private els: {
+    bar: HTMLDivElement;
     progress: HTMLSpanElement;
-    kind: HTMLSpanElement;
     source: HTMLSpanElement;
     modeBtn: HTMLButtonElement;
     playBtn: HTMLButtonElement;
@@ -49,21 +53,62 @@ export class FloatingPlayerOverlay {
 
     shadow.innerHTML = `
       <style>
+        *, *::before, *::after { box-sizing: border-box; }
         .bar {
+          --bg: #f6f1e8;
+          --surface: #fffdf8;
+          --fill: #ede5d8;
+          --ink: #1c1915;
+          --muted: #5c564c;
+          --accent: #0f766e;
+          --hi: rgba(255, 255, 255, 0.7);
+          --sh: rgba(48, 36, 18, 0.24);
+          --line: color-mix(in oklab, var(--ink) 11%, transparent);
+          --line-strong: color-mix(in oklab, var(--ink) 18%, transparent);
+          --hover-fill: color-mix(in oklab, var(--ink) 6%, var(--surface));
+          --accent-soft: color-mix(in oklab, var(--accent) 13%, var(--surface));
+          --accent-text: color-mix(in oklab, var(--accent) 82%, var(--ink));
+          --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+
           display: flex;
           flex-direction: column;
-          gap: 8px;
-          min-width: 280px;
-          max-width: 360px;
-          padding: 12px 14px;
-          border-radius: 14px;
-          background: rgba(15, 23, 42, 0.94);
-          color: #f8fafc;
-          box-shadow: 0 12px 32px rgba(2, 6, 23, 0.45);
-          border: 1px solid rgba(148, 163, 184, 0.25);
-          backdrop-filter: blur(10px);
+          gap: 7px;
+          min-width: 296px;
+          max-width: 348px;
+          padding: 11px 12px;
+          border-radius: 12px;
+          background: var(--surface);
+          color: var(--ink);
+          border: 1px solid var(--line-strong);
+          box-shadow:
+            inset 0 1px 0 var(--hi),
+            0 2px 4px rgba(0, 0, 0, 0.08),
+            0 18px 40px -12px var(--sh);
+          font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif;
           font-size: 12px;
           line-height: 1.35;
+        }
+        @media (prefers-color-scheme: dark) {
+          .bar[data-theme="system"] {
+            --bg: #151412;
+            --surface: #1d1b18;
+            --fill: #272420;
+            --ink: #f2ede4;
+            --muted: #a39b8f;
+            --accent: #2da497;
+            --hi: rgba(255, 250, 240, 0.06);
+            --sh: rgba(0, 0, 0, 0.6);
+          }
+        }
+        .bar[data-theme="dark"] {
+          --bg: #151412;
+          --surface: #1d1b18;
+          --fill: #272420;
+          --ink: #f2ede4;
+          --muted: #a39b8f;
+          --accent: #2da497;
+          --hi: rgba(255, 250, 240, 0.06);
+          --sh: rgba(0, 0, 0, 0.6);
         }
         .top {
           display: flex;
@@ -72,31 +117,60 @@ export class FloatingPlayerOverlay {
           gap: 8px;
         }
         .brand {
-          font-weight: 700;
-          letter-spacing: 0.01em;
-          color: #e2e8f0;
-        }
-        .badges {
           display: flex;
-          gap: 4px;
-          flex-wrap: wrap;
-          justify-content: flex-end;
+          align-items: center;
+          gap: 6px;
+          min-width: 0;
+        }
+        .mark {
+          display: inline-grid;
+          place-items: center;
+          flex: none;
+          width: 16px;
+          height: 16px;
+          border-radius: 4px;
+          background: var(--ink);
+          color: var(--bg);
+        }
+        .mark svg {
+          width: 10px;
+          height: 10px;
+          display: block;
+        }
+        .wordmark {
+          font-family: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, "Liberation Serif", serif;
+          font-size: 13px;
+          font-weight: 600;
+          letter-spacing: -0.015em;
+          white-space: nowrap;
+        }
+        .progress {
+          font-size: 11px;
+          font-weight: 500;
+          font-variant-numeric: tabular-nums;
+          color: var(--muted);
+          white-space: nowrap;
         }
         .badge {
-          padding: 2px 6px;
-          border-radius: 999px;
-          background: rgba(59, 130, 246, 0.22);
-          color: #bfdbfe;
-          font-size: 10px;
-          font-weight: 600;
+          display: inline-flex;
+          align-items: center;
+          flex: none;
+          height: 20px;
+          padding: 0 7px;
+          border-radius: 6px;
+          background: var(--fill);
+          color: var(--muted);
+          font-size: 11px;
+          font-weight: 500;
+          white-space: nowrap;
         }
-        .badge.source {
-          background: rgba(20, 184, 166, 0.22);
-          color: #99f6e4;
+        .badge.is-accent {
+          background: var(--accent-soft);
+          color: var(--accent-text);
         }
         .status {
-          font-size: 11px;
-          color: #cbd5e1;
+          font-size: 12px;
+          color: var(--muted);
           white-space: nowrap;
           overflow: hidden;
           text-overflow: ellipsis;
@@ -104,49 +178,93 @@ export class FloatingPlayerOverlay {
         .controls {
           display: flex;
           align-items: center;
-          gap: 6px;
+          gap: 5px;
         }
         button {
           appearance: none;
-          border: 1px solid rgba(148, 163, 184, 0.3);
-          background: rgba(30, 41, 59, 0.9);
-          color: #f8fafc;
-          border-radius: 8px;
-          padding: 5px 9px;
-          font-size: 12px;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          gap: 3px;
+          height: 28px;
+          padding: 0 8px;
+          border-radius: 7px;
+          border: 1px solid var(--line-strong);
+          background: var(--surface);
+          color: var(--ink);
+          font: 500 11.5px/1 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+          font-variant-numeric: tabular-nums;
           cursor: pointer;
-          font-weight: 600;
+          transition:
+            background-color 150ms var(--ease),
+            border-color 150ms var(--ease),
+            transform 90ms var(--ease);
         }
         button:hover {
-          background: rgba(51, 65, 85, 0.95);
+          background: var(--hover-fill);
+          border-color: color-mix(in oklab, var(--ink) 28%, transparent);
         }
-        button.primary {
-          background: #2563eb;
-          border-color: #3b82f6;
+        button:active {
+          transform: scale(0.985) translateY(0.5px);
         }
-        button.primary:hover {
-          background: #1d4ed8;
+        button:focus-visible {
+          outline: 2px solid var(--accent);
+          outline-offset: 2px;
+        }
+        button svg {
+          width: 14px;
+          height: 14px;
+          flex: none;
+          stroke: currentColor;
+          fill: none;
+          stroke-width: 1.7;
+          stroke-linecap: round;
+          stroke-linejoin: round;
+        }
+        button.icon-only {
+          width: 30px;
+          padding: 0;
+        }
+        button.is-accent-soft {
+          background: var(--accent-soft);
+          border-color: color-mix(in oklab, var(--accent) 32%, transparent);
+          color: var(--accent-text);
         }
         button.spacer {
           margin-left: auto;
         }
+        @media (prefers-reduced-motion: reduce) {
+          button { transition: none; }
+        }
       </style>
-      <div class="bar" role="region" aria-label="ReadLayout Aloud player">
+      <div class="bar" data-theme="system" role="region" aria-label="ReadLayout Aloud player">
         <div class="top">
-          <span class="brand">ReadLayout Aloud <span data-el="progress">0 / 0</span></span>
-          <div class="badges">
-            <span class="badge" data-el="kind">prose</span>
-            <span class="badge source" data-el="source">Direct</span>
+          <div class="brand">
+            <span class="mark">${BRAND_MARK_SVG}</span>
+            <span class="wordmark">ReadLayout Aloud</span>
+            <span class="progress" data-el="progress">0 / 0</span>
           </div>
+          <span class="badge" data-el="source">Direct</span>
         </div>
         <div class="status" data-el="status">Ready</div>
         <div class="controls">
-          <button type="button" data-action="prev" title="Previous segment">Prev</button>
-          <button type="button" data-action="rewind" title="Rewind 5 seconds">-5s</button>
-          <button type="button" class="primary" data-el="play" data-action="play">Pause</button>
-          <button type="button" data-action="next" title="Next segment">Next</button>
+          <button type="button" class="icon-only" data-action="prev" title="Previous segment" aria-label="Previous segment">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 20 9 12l10-8v16Z"/><path d="M5 19V5"/></svg>
+          </button>
+          <button type="button" data-action="rewind" title="Rewind 5 seconds" aria-label="Rewind 5 seconds">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+            <span>5s</span>
+          </button>
+          <button type="button" class="icon-only is-accent-soft" data-el="play" data-action="play" title="Pause" aria-label="Pause">
+            ${PAUSE_ICON_SVG}
+          </button>
+          <button type="button" class="icon-only" data-action="next" title="Next segment" aria-label="Next segment">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 4 10 8-10 8V4Z"/><path d="M19 5v14"/></svg>
+          </button>
           <button type="button" class="spacer" data-el="mode" data-action="mode" title="Toggle detailed / summary mode">Detailed</button>
-          <button type="button" data-action="stop" title="Stop and close">×</button>
+          <button type="button" class="icon-only" data-action="stop" title="Stop and close" aria-label="Stop and close">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+          </button>
         </div>
       </div>
     `;
@@ -161,8 +279,8 @@ export class FloatingPlayerOverlay {
     (document.documentElement ?? document.body).appendChild(host);
     this.host = host;
     this.els = {
+      bar: shadow.querySelector(".bar") as HTMLDivElement,
       progress: shadow.querySelector('[data-el="progress"]') as HTMLSpanElement,
-      kind: shadow.querySelector('[data-el="kind"]') as HTMLSpanElement,
       source: shadow.querySelector('[data-el="source"]') as HTMLSpanElement,
       modeBtn: shadow.querySelector('[data-el="mode"]') as HTMLButtonElement,
       playBtn: shadow.querySelector('[data-el="play"]') as HTMLButtonElement,
@@ -173,20 +291,42 @@ export class FloatingPlayerOverlay {
   update(snapshot: PlaybackSnapshot): void {
     this.ensureMounted();
     if (!this.els) return;
+
+    this.els.bar.dataset.theme = snapshot.theme ?? "system";
+
     const currentNum = snapshot.activeIndex >= 0 ? snapshot.activeIndex + 1 : 0;
     this.els.progress.textContent = `${currentNum} / ${snapshot.totalSegments}`;
-    this.els.kind.textContent = snapshot.activeKind ?? "—";
-    this.els.source.textContent =
+
+    const sourceLabel = SOURCE_BADGE_LABELS[snapshot.activeRewriteSource] ?? "Direct";
+    this.els.source.textContent = sourceLabel;
+    this.els.source.classList.toggle(
+      "is-accent",
+      snapshot.activeRewriteSource === "student_onnx" ||
+        snapshot.activeRewriteSource === "rewriting",
+    );
+    this.els.source.title =
       snapshot.activeRewriteSource === "student_onnx" && snapshot.activeStudentBackend
-        ? `Student ONNX · ${snapshot.activeStudentBackend}`
-        : (SOURCE_BADGE_LABELS[snapshot.activeRewriteSource] ?? "Direct");
+        ? `Local Student ONNX · ${snapshot.activeStudentBackend}`
+        : sourceLabel;
+
     this.els.modeBtn.textContent = snapshot.readingMode === "summary" ? "Summary" : "Detailed";
-    this.els.playBtn.textContent =
-      snapshot.playbackState === "playing" || snapshot.playbackState === "loading"
-        ? "Pause"
-        : snapshot.playbackState === "paused"
-          ? "Resume"
-          : "Play";
+
+    if (snapshot.playbackState === "playing" || snapshot.playbackState === "loading") {
+      this.els.playBtn.innerHTML = PAUSE_ICON_SVG;
+      this.els.playBtn.title = "Pause";
+      this.els.playBtn.setAttribute("aria-label", "Pause");
+      this.els.playBtn.classList.add("is-accent-soft");
+    } else if (snapshot.playbackState === "paused") {
+      this.els.playBtn.innerHTML = PLAY_ICON_SVG;
+      this.els.playBtn.title = "Resume";
+      this.els.playBtn.setAttribute("aria-label", "Resume");
+      this.els.playBtn.classList.add("is-accent-soft");
+    } else {
+      this.els.playBtn.innerHTML = PLAY_ICON_SVG;
+      this.els.playBtn.title = "Play";
+      this.els.playBtn.setAttribute("aria-label", "Play");
+      this.els.playBtn.classList.remove("is-accent-soft");
+    }
 
     if (snapshot.errorMessage) {
       this.els.status.textContent = snapshot.errorMessage;

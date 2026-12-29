@@ -1,0 +1,318 @@
+@import "../shared/tokens.css";
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-ui);
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+}
+
+body.drag-over {
+  outline: 3px dashed var(--accent);
+  outline-offset: -8px;
+}
+
+.hidden {
+  display: none !important;
+}
+
+/* Solid 52px sticky header (zero frosted blur) */
+.reader-header {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 52px;
+  padding: 8px 20px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+}
+
+.reader-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex: 1 1 240px;
+}
+
+.app-mark {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  background: var(--ink);
+  color: var(--bg);
+}
+
+.app-mark svg {
+  width: 14px;
+  height: 14px;
+  display: block;
+}
+
+.reader-doc-info {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.reader-doc-info strong {
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.reader-doc-meta {
+  font-size: 11px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.controls {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+
+button,
+.file-label,
+.theme-select {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: var(--r-ctrl);
+  border: 1px solid var(--line-strong);
+  background: var(--surface);
+  color: var(--ink);
+  font: 500 12.5px/1 var(--font-ui);
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    background-color 150ms var(--ease),
+    border-color 150ms var(--ease),
+    transform 90ms var(--ease);
+}
+
+button:hover:not(:disabled),
+.file-label:hover,
+.theme-select:hover {
+  background: var(--hover-fill);
+  border-color: color-mix(in oklab, var(--ink) 28%, transparent);
+}
+
+button:active:not(:disabled),
+.file-label:active {
+  transform: scale(0.985) translateY(0.5px);
+}
+
+button:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+button:focus-visible,
+.file-label:focus-within,
+.theme-select:focus-visible,
+.segment:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+button.primary {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--bg);
+}
+
+button.primary:hover:not(:disabled) {
+  background: color-mix(in oklab, var(--ink) 88%, var(--bg));
+  border-color: color-mix(in oklab, var(--ink) 88%, var(--bg));
+}
+
+.theme-select {
+  padding-right: 24px;
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--muted) 50%),
+    linear-gradient(135deg, var(--muted) 50%, transparent 50%);
+  background-position:
+    calc(100% - 12px) 13px,
+    calc(100% - 8px) 13px;
+  background-size:
+    4px 4px,
+    4px 4px;
+  background-repeat: no-repeat;
+}
+
+input[type="file"] {
+  display: none;
+}
+
+/* Flowing 64ch editorial reading column */
+main {
+  max-width: 64ch;
+  margin: 0 auto;
+  padding: 28px 24px 96px;
+}
+
+.status-bar {
+  margin-bottom: 18px;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.grant-btn {
+  margin-bottom: 16px;
+}
+
+.dropzone {
+  border: 1.5px dashed var(--line-strong);
+  border-radius: var(--r-card);
+  padding: 36px 24px;
+  text-align: center;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 13.5px;
+  margin-bottom: 24px;
+  transition:
+    border-color 150ms var(--ease),
+    background-color 150ms var(--ease),
+    color 150ms var(--ease);
+}
+
+.dropzone strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.dropzone.drag {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--ink);
+}
+
+/* Flowing editorial segments (no card-per-paragraph) */
+#doc-container {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.segment {
+  position: relative;
+  padding: 6px 12px;
+  margin: 0 -12px;
+  border-left: 3px solid transparent;
+  border-radius: 0 var(--r-ctrl) var(--r-ctrl) 0;
+  background: transparent;
+  cursor: pointer;
+  transition:
+    background-color 140ms var(--ease),
+    border-color 140ms var(--ease);
+}
+
+.segment:hover {
+  border-left-color: var(--line-strong);
+  background: color-mix(in oklab, var(--ink) 3%, transparent);
+}
+
+.segment[data-kind="heading"] {
+  margin-top: 14px;
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.28;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+
+.segment[data-kind="heading"]:first-child {
+  margin-top: 0;
+  font-size: 26px;
+}
+
+.segment[data-kind="prose"],
+.segment[data-kind="list"],
+.segment[data-kind="caption"] {
+  font-family: var(--font-reading);
+  font-size: 16px;
+  line-height: 1.68;
+  color: color-mix(in oklab, var(--ink) 92%, var(--bg));
+}
+
+.segment[data-kind="table"],
+.segment[data-kind="math"],
+.segment[data-kind="code"] {
+  margin: 6px 0;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--line-strong);
+  border-radius: var(--r-ctrl);
+  background: var(--surface);
+  font-family: var(--font-ui);
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--ink);
+}
+
+.segment[data-kind="code"] .seg-body {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  white-space: pre-wrap;
+}
+
+.seg-kicker {
+  display: none;
+  font-family: var(--font-ui);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+  margin-bottom: 4px;
+}
+
+.segment:hover .seg-kicker,
+.segment[data-kind="table"] .seg-kicker,
+.segment[data-kind="math"] .seg-kicker,
+.segment[data-kind="code"] .seg-kicker,
+.segment.active .seg-kicker {
+  display: block;
+}
+
+.segment.active {
+  border-left-color: var(--accent);
+  background: var(--accent-soft);
+  border-radius: 0 var(--r-ctrl) var(--r-ctrl) 0;
+}
+
+.segment.active .seg-kicker {
+  color: var(--accent-text);
+}
+
+.seg-body {
+  white-space: pre-wrap;
+  word-break: break-word;
+}

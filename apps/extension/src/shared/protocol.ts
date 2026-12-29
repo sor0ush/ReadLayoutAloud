@@ -21,6 +21,8 @@ export type RewriteSource =
   | "rewriting"
   | "direct";
 
+export type ThemePreference = "system" | "light" | "dark";
+
 export interface ExtensionSettings {
   readingMode: ReadingMode;
   ttsEngineId: TtsEngineId;
@@ -31,6 +33,7 @@ export interface ExtensionSettings {
   pauseMs: number;
   useStudentOnnx: boolean;
   studentModelId: string;
+  theme: ThemePreference;
 }
 
 export interface ExtractionStats {
@@ -72,6 +75,7 @@ export interface PlaybackSnapshot {
   studentState: StudentLoadState;
   studentDetail: string;
   errorMessage: string | null;
+  theme: ThemePreference;
 }
 
 export type ExtractRequestMode =
@@ -144,6 +148,7 @@ export interface TabInspectionInfo {
 
 export function createIdleSnapshot(
   readingMode: ReadingMode = "detailed",
+  theme: ThemePreference = "system",
 ): PlaybackSnapshot {
   return {
     sessionId: null,
@@ -167,5 +172,6 @@ export function createIdleSnapshot(
     studentState: "unloaded",
     studentDetail: "Student ONNX Idle",
     errorMessage: null,
+    theme,
   };
 }

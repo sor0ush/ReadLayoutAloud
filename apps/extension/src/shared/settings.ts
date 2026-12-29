@@ -4,7 +4,7 @@ import {
   getDefaultVoiceForEngine,
   type TtsEngineId,
 } from "../../../workbench/src/tts/adapter.ts";
-import type { ExtensionSettings } from "./protocol.ts";
+import type { ExtensionSettings, ThemePreference } from "./protocol.ts";
 
 export const SETTINGS_STORAGE_KEY = "domvox.ext.settings.v1";
 
@@ -31,6 +31,12 @@ export function findNearestSpeedStopIndex(speed: number): number {
   return bestIdx;
 }
 
+export function normalizeThemePreference(value: unknown): ThemePreference {
+  if (value === "light") return "light";
+  if (value === "dark") return "dark";
+  return "system";
+}
+
 export function createDefaultSettings(): ExtensionSettings {
   return {
     readingMode: "detailed",
@@ -42,6 +48,7 @@ export function createDefaultSettings(): ExtensionSettings {
     pauseMs: 260,
     useStudentOnnx: true,
     studentModelId: DEFAULT_STUDENT_MODEL_ID,
+    theme: "system",
   };
 }
 
@@ -81,6 +88,7 @@ export function normalizeSettings(raw: unknown): ExtensionSettings {
       typeof rec.studentModelId === "string" && rec.studentModelId.trim()
         ? rec.studentModelId.trim()
         : DEFAULT_STUDENT_MODEL_ID,
+    theme: normalizeThemePreference(rec.theme),
   };
 }
 

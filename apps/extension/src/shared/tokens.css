@@ -1,0 +1,101 @@
+/* ReadLayout Aloud — Option A: Editorial Paper & Ink Design Tokens.
+ * Shared across extension popup and Document Reader. Zero external font CDNs.
+ */
+
+:root {
+  color-scheme: light;
+  --bg: #f6f1e8;
+  --surface: #fffdf8;
+  --fill: #ede5d8;
+  --ink: #1c1915;
+  --muted: #5c564c;
+  --accent: #0f766e;
+  --accent-ink: #ffffff;
+  --error: #a3362b;
+  --warn: #8c6418;
+
+  --r-card: 12px;
+  --r-ctrl: 8px;
+  --r-pill: 6px;
+  --hi: rgba(255, 255, 255, 0.7);
+  --sh: rgba(48, 36, 18, 0.16);
+
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --font-ui: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif;
+  --font-display: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, "Liberation Serif", serif;
+  --font-reading: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, "Liberation Serif", serif;
+  --font-mono: ui-monospace, "SFMono-Regular", "DejaVu Sans Mono", Menlo, monospace;
+
+  --line: color-mix(in oklab, var(--ink) 11%, transparent);
+  --line-strong: color-mix(in oklab, var(--ink) 18%, transparent);
+  --hover-fill: color-mix(in oklab, var(--ink) 6%, var(--surface));
+  --accent-soft: color-mix(in oklab, var(--accent) 13%, var(--surface));
+  --accent-text: color-mix(in oklab, var(--accent) 82%, var(--ink));
+  --error-soft: color-mix(in oklab, var(--error) 12%, var(--surface));
+  --warn-soft: color-mix(in oklab, var(--warn) 12%, var(--surface));
+
+  --shadow-popup:
+    inset 0 1px 0 var(--hi),
+    0 1px 2px rgba(0, 0, 0, 0.08),
+    0 12px 28px -10px var(--sh);
+  --shadow-float:
+    inset 0 1px 0 var(--hi),
+    0 2px 4px rgba(0, 0, 0, 0.08),
+    0 18px 40px -12px var(--sh);
+}
+
+:root[data-theme="system"] {
+  color-scheme: light dark;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #151412;
+    --surface: #1d1b18;
+    --fill: #272420;
+    --ink: #f2ede4;
+    --muted: #a39b8f;
+    --accent: #2da497;
+    --accent-ink: #0f1917;
+    --error: #df6b5f;
+    --warn: #d4a348;
+    --hi: rgba(255, 250, 240, 0.06);
+    --sh: rgba(0, 0, 0, 0.56);
+  }
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #151412;
+  --surface: #1d1b18;
+  --fill: #272420;
+  --ink: #f2ede4;
+  --muted: #a39b8f;
+  --accent: #2da497;
+  --accent-ink: #0f1917;
+  --error: #df6b5f;
+  --warn: #d4a348;
+  --hi: rgba(255, 250, 240, 0.06);
+  --sh: rgba(0, 0, 0, 0.56);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

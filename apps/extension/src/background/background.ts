@@ -48,15 +48,15 @@ function updateExtensionBadge(snapshot: PlaybackSnapshot): void {
 
   if (snapshot.playbackState === "playing") {
     void chrome.action.setBadgeText({ text: "▶" });
-    void chrome.action.setBadgeBackgroundColor({ color: "#2563eb" });
+    void chrome.action.setBadgeBackgroundColor({ color: "#1c1915" });
     void chrome.action.setTitle({ title: `ReadLayout Aloud Playing: ${label}${progress}` });
   } else if (snapshot.playbackState === "loading") {
     void chrome.action.setBadgeText({ text: "…" });
-    void chrome.action.setBadgeBackgroundColor({ color: "#2563eb" });
+    void chrome.action.setBadgeBackgroundColor({ color: "#1c1915" });
     void chrome.action.setTitle({ title: `ReadLayout Aloud Loading: ${label}${progress}` });
   } else if (snapshot.playbackState === "paused") {
     void chrome.action.setBadgeText({ text: "||" });
-    void chrome.action.setBadgeBackgroundColor({ color: "#d97706" });
+    void chrome.action.setBadgeBackgroundColor({ color: "#8c6418" });
     void chrome.action.setTitle({ title: `ReadLayout Aloud Paused: ${label}${progress}` });
   } else {
     void chrome.action.setBadgeText({ text: "" });
@@ -451,6 +451,7 @@ chrome.runtime.onMessage.addListener((msg: BackgroundRequest, sender, sendRespon
           type: "OFFSCREEN_UPDATE_SETTINGS",
           settings: updated,
         });
+        await relaySnapshotToTab(snapshot);
         return { ok: true, snapshot, settings: updated };
       }
       case "DOMVOX_LOAD_STUDENT": {

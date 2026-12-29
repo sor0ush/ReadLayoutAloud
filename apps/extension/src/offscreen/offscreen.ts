@@ -94,6 +94,7 @@ function buildSnapshot(): PlaybackSnapshot {
     studentState,
     studentDetail,
     errorMessage,
+    theme: settings.theme,
   };
 }
 
@@ -557,7 +558,7 @@ chrome.runtime.onMessage.addListener((msg: unknown, _sender, sendResponse) => {
     .catch((err) => {
       sendResponse({
         ok: false,
-        snapshot: createIdleSnapshot(settings.readingMode),
+        snapshot: createIdleSnapshot(settings.readingMode, settings.theme),
         error: err instanceof Error ? err.message : String(err),
       });
     });

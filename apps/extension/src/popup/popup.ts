@@ -14,6 +14,7 @@ import type {
   ExtensionSettings,
   PlaybackSnapshot,
   TabInspectionInfo,
+  ThemePreference,
 } from "../shared/protocol.ts";
 import {
   SPEED_SNAP_STOPS,
@@ -21,20 +22,35 @@ import {
   createDefaultSettings,
   findNearestSpeedStopIndex,
   loadSettings,
+  normalizeThemePreference,
   saveSettings,
 } from "../shared/settings.ts";
-import { compactPillText } from "./pillText.ts";
+import { applyThemeToDocument } from "../shared/theme.ts";
+import { summarizeStatusPill } from "./pillText.ts";
 
 const SOURCE_LABELS: Record<PlaybackSnapshot["activeRewriteSource"], string> = {
-  student_onnx: "Student ONNX",
+  student_onnx: "AI Rewrite",
   fallback_js: "Fallback · JS",
-  baseline_js: "JS Baseline",
+  baseline_js: "Standard",
   rewriting: "Rewriting…",
   direct: "Direct",
 };
 
-const pillTts = document.getElementById("pill-tts") as HTMLSpanElement;
-const pillStudent = document.getElementById("pill-student") as HTMLSpanElement;
+const KIND_LABELS: Record<string, string> = {
+  heading: "Heading",
+  prose: "Paragraph",
+  table: "Table",
+  math: "Equation",
+  code: "Code",
+  list: "List",
+  caption: "Caption",
+};
+
+const PLAY_ICON_SVG = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 4 12 8-12 8V4Z" /></svg>`;
+const PAUSE_ICON_SVG = `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1" /><rect x="14" y="5" width="4" height="14" rx="1" /></svg>`;
+
+const pillStatus = document.getElementById("pill-status") as HTMLSpanElement;
+const pillStatusText = document.getElementById("pill-status-text") as HTMLSpanElement;
 const pdfBanner = document.getElementById("pdf-banner") as HTMLElement;
 const btnOpenPdf = document.getElementById("btn-open-pdf") as HTMLButtonElement;
 const readingTabBar = document.getElementById("reading-tab-bar") as HTMLElement;
@@ -49,7 +65,6 @@ const btnPlayPause = document.getElementById("btn-play-pause") as HTMLButtonElem
 const btnNext = document.getElementById("btn-next") as HTMLButtonElement;
 const btnStop = document.getElementById("btn-stop") as HTMLButtonElement;
 const npProgress = document.getElementById("np-progress") as HTMLSpanElement;
-const npKind = document.getElementById("np-kind") as HTMLSpanElement;
 const npSource = document.getElementById("np-source") as HTMLSpanElement;
 const npText = document.getElementById("np-text") as HTMLParagraphElement;
 const fallbackBox = document.getElementById("fallback-box") as HTMLDivElement;
@@ -57,11 +72,12 @@ const fallbackReasonEl = document.getElementById("fallback-reason") as HTMLSpanE
 const btnOverrideStudent = document.getElementById("btn-override-student") as HTMLButtonElement;
 const btnRetryStudent = document.getElementById("btn-retry-student") as HTMLButtonElement;
 const npError = document.getElementById("np-error") as HTMLParagraphElement;
-const selMode = document.getElementById("sel-mode") as HTMLSelectElement;
+const segMode = document.getElementById("seg-mode") as HTMLDivElement;
 const selEngine = document.getElementById("sel-engine") as HTMLSelectElement;
 const selVoice = document.getElementById("sel-voice") as HTMLSelectElement;
 const selLanguage = document.getElementById("sel-language") as HTMLSelectElement;
 const inpPause = document.getElementById("inp-pause") as HTMLInputElement;
+const selTheme = document.getElementById("sel-theme") as HTMLSelectElement;
 const rngSpeed = document.getElementById("rng-speed") as HTMLInputElement;
 const inpSpeed = document.getElementById("inp-speed") as HTMLInputElement;
 const chkStudent = document.getElementById("chk-student") as HTMLInputElement;
@@ -118,33 +134,33 @@ function populateEngineOptions(engineId: TtsEngineId, voice: string, language: s
   selLanguage.value = validLang;
 }
 
+function syncModeUi(mode: ExtensionSettings["readingMode"]): void {
+  for (const btn of Array.from(segMode.querySelectorAll("button[data-mode]"))) {
+    const selected = btn.getAttribute("data-mode") === mode;
+    btn.classList.toggle("is-selected", selected);
+    btn.setAttribute("aria-pressed", selected ? "true" : "false");
+  }
+}
+
 function syncSpeedUi(speed: number): void {
   const clamped = clampExtensionSpeed(speed);
+  const stopIdx = findNearestSpeedStopIndex(clamped);
   inpSpeed.value = String(clamped);
-  rngSpeed.value = String(findNearestSpeedStopIndex(clamped));
+  rngSpeed.value = String(stopIdx);
+  const pct = (stopIdx / Math.max(1, SPEED_SNAP_STOPS.length - 1)) * 100;
+  rngSpeed.style.setProperty("--pct", `${pct}%`);
 }
 
 function syncSettingsUi(settings: ExtensionSettings): void {
-  selMode.value = settings.readingMode;
+  applyThemeToDocument(settings.theme);
+  syncModeUi(settings.readingMode);
   selEngine.value = settings.ttsEngineId;
   populateEngineOptions(settings.ttsEngineId, settings.voice, settings.language);
   inpPause.value = String(settings.pauseMs);
+  selTheme.value = settings.theme;
   syncSpeedUi(settings.speed);
   chkStudent.checked = settings.useStudentOnnx;
   inpStudentModel.value = settings.studentModelId;
-}
-
-function setPillClass(el: HTMLSpanElement, state: string, mutedDefault = false): void {
-  el.classList.remove("ready", "error", "muted");
-  if (state === "ready") el.classList.add("ready");
-  else if (state === "error") el.classList.add("error");
-  else if (mutedDefault) el.classList.add("muted");
-}
-
-function setPillText(el: HTMLSpanElement, detail: string, fallback: string): void {
-  const full = detail || fallback;
-  el.textContent = compactPillText(full);
-  el.title = full;
 }
 
 function formatHost(url: string): string {
@@ -156,27 +172,41 @@ function formatHost(url: string): string {
 }
 
 function renderSnapshot(snapshot: PlaybackSnapshot): void {
-  setPillText(pillTts, snapshot.ttsDetail, "TTS Idle");
-  setPillClass(pillTts, snapshot.ttsState);
+  const status = summarizeStatusPill(
+    snapshot.ttsState,
+    snapshot.ttsDetail,
+    snapshot.studentState,
+    snapshot.studentDetail,
+  );
+  pillStatus.classList.remove("is-idle", "is-loading", "is-ready", "is-error");
+  pillStatus.classList.add(`is-${status.tone}`);
+  pillStatusText.textContent = status.text;
+  pillStatus.title = status.title;
 
-  setPillText(pillStudent, snapshot.studentDetail, "Student Idle");
-  setPillClass(pillStudent, snapshot.studentState, true);
+  syncModeUi(snapshot.readingMode);
 
   const hasSession = snapshot.totalSegments > 0;
   if (hasSession) {
     const num = snapshot.activeIndex >= 0 ? snapshot.activeIndex + 1 : 0;
-    const stateSuffix = snapshot.playbackState === "loading" ? " · Loading…" : snapshot.playbackState === "paused" ? " · Paused" : "";
-    npProgress.textContent = `${num} / ${snapshot.totalSegments} · ${snapshot.sourceMode ?? "page"}${stateSuffix}`;
+    const kindLabel = snapshot.activeKind ? (KIND_LABELS[snapshot.activeKind] ?? snapshot.activeKind) : "";
+    const stateSuffix =
+      snapshot.playbackState === "loading"
+        ? " · Loading…"
+        : snapshot.playbackState === "paused"
+          ? " · Paused"
+          : "";
+    npProgress.textContent = kindLabel
+      ? `${num} / ${snapshot.totalSegments} · ${kindLabel}${stateSuffix}`
+      : `${num} / ${snapshot.totalSegments}${stateSuffix}`;
 
     const host = formatHost(snapshot.tabUrl);
     const titleLabel = snapshot.title || host || "Active page";
     rtTitle.textContent = host && !titleLabel.includes(host) ? `${titleLabel} · ${host}` : titleLabel;
     rtTitle.title = snapshot.tabUrl ? `${titleLabel}\n${snapshot.tabUrl}` : titleLabel;
 
-    rtDot.className = `status-dot ${snapshot.playbackState}`;
-    readingTabBar.classList.remove("hidden", "paused");
+    rtDot.className = `p-tabdot ${snapshot.playbackState}`;
+    readingTabBar.classList.remove("hidden");
     if (snapshot.playbackState === "paused") {
-      readingTabBar.classList.add("paused");
       rtLabel.textContent = "Paused tab";
     } else if (snapshot.playbackState === "playing") {
       rtLabel.textContent = "Reading tab";
@@ -215,11 +245,19 @@ function renderSnapshot(snapshot: PlaybackSnapshot): void {
   btnNext.disabled = !hasSession;
   btnStop.disabled = !hasSession;
 
-  npKind.textContent = snapshot.activeKind ?? "—";
-  npSource.textContent =
+  npSource.textContent = SOURCE_LABELS[snapshot.activeRewriteSource] ?? "Direct";
+  npSource.classList.toggle(
+    "is-accent",
+    snapshot.activeRewriteSource === "student_onnx" ||
+      snapshot.activeRewriteSource === "rewriting",
+  );
+  npSource.title =
     snapshot.activeRewriteSource === "student_onnx" && snapshot.activeStudentBackend
-      ? `Student ONNX · ${snapshot.activeStudentBackend}`
-      : (SOURCE_LABELS[snapshot.activeRewriteSource] ?? "Direct");
+      ? `Local Student ONNX · ${snapshot.activeStudentBackend}`
+      : snapshot.activeRewriteSource === "fallback_js"
+        ? (snapshot.activeFallbackReason ?? "Guardrail fell back to standard JS reader")
+        : npSource.textContent;
+
   if (snapshot.activeSpokenText) {
     npText.textContent = snapshot.activeSpokenText;
   } else if (snapshot.title) {
@@ -236,14 +274,20 @@ function renderSnapshot(snapshot: PlaybackSnapshot): void {
   }
 
   if (snapshot.playbackState === "playing" || snapshot.playbackState === "loading") {
-    btnPlayPause.textContent = "Pause";
-    btnPlayPause.classList.add("primary");
+    btnPlayPause.innerHTML = PAUSE_ICON_SVG;
+    btnPlayPause.title = "Pause";
+    btnPlayPause.setAttribute("aria-label", "Pause");
+    btnPlayPause.classList.add("is-accent-soft");
   } else if (snapshot.playbackState === "paused") {
-    btnPlayPause.textContent = "Resume";
-    btnPlayPause.classList.add("primary");
+    btnPlayPause.innerHTML = PLAY_ICON_SVG;
+    btnPlayPause.title = "Resume";
+    btnPlayPause.setAttribute("aria-label", "Resume");
+    btnPlayPause.classList.add("is-accent-soft");
   } else {
-    btnPlayPause.textContent = "Play";
-    btnPlayPause.classList.remove("primary");
+    btnPlayPause.innerHTML = PLAY_ICON_SVG;
+    btnPlayPause.title = "Play";
+    btnPlayPause.setAttribute("aria-label", "Play");
+    btnPlayPause.classList.remove("is-accent-soft");
   }
 
   if (snapshot.errorMessage) {
@@ -257,6 +301,9 @@ function renderSnapshot(snapshot: PlaybackSnapshot): void {
 
 async function persistSettingsPatch(patch: Partial<ExtensionSettings>): Promise<void> {
   currentSettings = await saveSettings({ ...currentSettings, ...patch });
+  if (patch.theme !== undefined) {
+    applyThemeToDocument(currentSettings.theme);
+  }
   const res = await sendBg({ type: "DOMVOX_UPDATE_SETTINGS", settings: currentSettings });
   if (res.snapshot) {
     renderSnapshot(res.snapshot as PlaybackSnapshot);
@@ -355,10 +402,12 @@ async function init(): Promise<void> {
     }
   });
 
-  selMode.addEventListener("change", () => {
-    void persistSettingsPatch({
-      readingMode: selMode.value === "summary" ? "summary" : "detailed",
-    });
+  segMode.addEventListener("click", (event) => {
+    const target = event.target instanceof Element ? event.target.closest("button[data-mode]") : null;
+    if (!target) return;
+    const mode = target.getAttribute("data-mode") === "summary" ? "summary" : "detailed";
+    syncModeUi(mode);
+    void persistSettingsPatch({ readingMode: mode });
   });
 
   selEngine.addEventListener("change", () => {
@@ -386,6 +435,11 @@ async function init(): Promise<void> {
     void persistSettingsPatch({ pauseMs: Number.isFinite(parsed) ? parsed : 260 });
   });
 
+  selTheme.addEventListener("change", () => {
+    const nextTheme: ThemePreference = normalizeThemePreference(selTheme.value);
+    void persistSettingsPatch({ theme: nextTheme });
+  });
+
   rngSpeed.addEventListener("input", () => {
     const parsedIdx = Number.parseInt(rngSpeed.value, 10);
     const idx = Math.max(
@@ -393,7 +447,7 @@ async function init(): Promise<void> {
       Math.min(SPEED_SNAP_STOPS.length - 1, Number.isFinite(parsedIdx) ? parsedIdx : 2),
     );
     const nextSpeed = SPEED_SNAP_STOPS[idx];
-    inpSpeed.value = String(nextSpeed);
+    syncSpeedUi(nextSpeed);
     void persistSettingsPatch({ speed: nextSpeed });
   });
 

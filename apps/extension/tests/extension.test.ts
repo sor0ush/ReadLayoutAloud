@@ -21,10 +21,12 @@ import { groupPdfPagesToBlocks, pdfBlocksToSegments } from "../src/reader/pdfExt
 import {
   SPEED_SNAP_STOPS,
   clampExtensionSpeed,
+  createDefaultSettings,
   findNearestSpeedStopIndex,
   normalizeSettings,
+  normalizeThemePreference,
 } from "../src/shared/settings.ts";
-import { compactPillText } from "../src/popup/pillText.ts";
+import { compactPillText, summarizeStatusPill } from "../src/popup/pillText.ts";
 
 function makeDoc(html: string, url = "https://example.com/article"): { window: Window; document: Document } {
   const win = new Window({ url });
@@ -607,7 +609,7 @@ describe("PDF detection and block grouping", () => {
   });
 });
 
-describe("Popup download status labels", () => {
+describe("Popup download status labels and Option A theme", () => {
   test("drops changing filenames from loading pills and keeps other statuses intact", () => {
     expect(compactPillText("Loading q4 81% · embed_tokens_q4.onnx_data")).toBe("Loading q4 81%");
     expect(compactPillText("Loading model 9% · tokenizer.json")).toBe("Loading model 9%");
@@ -616,14 +618,70 @@ describe("Popup download status labels", () => {
     expect(compactPillText("TTS Idle")).toBe("TTS Idle");
   });
 
-  test("popup CSS keeps header labels and pills on a single reserved line", () => {
+  test("collapses dual TTS and AI Rewriter state into one calm header pill with full tooltip", () => {
+    expect(summarizeStatusPill("unloaded", "TTS Idle", "unloaded", "Student ONNX Idle")).toEqual({
+      text: "Idle",
+      title: "TTS: TTS Idle · AI Rewriter: Student ONNX Idle",
+      tone: "idle",
+    });
+    expect(summarizeStatusPill("ready", "NeuTTS Ready", "unloaded", "Student ONNX Idle")).toEqual({
+      text: "Ready",
+      title: "TTS: NeuTTS Ready · AI Rewriter: Student ONNX Idle",
+      tone: "ready",
+    });
+    expect(
+      summarizeStatusPill(
+        "ready",
+        "NeuTTS Ready",
+        "loading",
+        "Loading q4 81% · embed_tokens_q4.onnx_data",
+      ),
+    ).toEqual({
+      text: "Loading q4 81%",
+      title: "TTS: NeuTTS Ready · AI Rewriter: Loading q4 81% · embed_tokens_q4.onnx_data",
+      tone: "loading",
+    });
+    expect(
+      summarizeStatusPill(
+        "error",
+        "TTS failed · network timeout",
+        "ready",
+        "Student ONNX Ready",
+      ),
+    ).toEqual({
+      text: "TTS failed · network timeout",
+      title: "TTS: TTS failed · network timeout · AI Rewriter: Student ONNX Ready",
+      tone: "error",
+    });
+  });
+
+  test("theme preference defaults to system and normalizes light, dark, and invalid inputs", () => {
+    expect(createDefaultSettings().theme).toBe("system");
+    expect(normalizeThemePreference("light")).toBe("light");
+    expect(normalizeThemePreference("dark")).toBe("dark");
+    expect(normalizeThemePreference("system")).toBe("system");
+    expect(normalizeThemePreference("sepia")).toBe("system");
+    expect(normalizeSettings({ theme: "dark" }).theme).toBe("dark");
+    expect(normalizeSettings({ theme: "light" }).theme).toBe("light");
+    expect(normalizeSettings({ theme: "unexpected" }).theme).toBe("system");
+  });
+
+  test("popup CSS keeps header labels and single status pill on one reserved line with Option A tokens", () => {
     const css = readFileSync(resolve(import.meta.dirname, "../src/popup/popup.css"), "utf-8");
-    expect(css).toContain(".title-row,\n.sub-row {\n  min-height: 18px;\n}");
-    expect(css).toMatch(/\.sub \{[^}]*white-space:\s*nowrap;/s);
-    expect(css).toMatch(/h1 \{[^}]*white-space:\s*nowrap;/s);
-    expect(css).toMatch(/\.pill \{[^}]*display:\s*inline-block;/s);
-    expect(css).toMatch(/\.pill \{[^}]*height:\s*18px;/s);
-    expect(css).toMatch(/\.pill \{[^}]*max-width:\s*168px;/s);
+    const tokensCss = readFileSync(resolve(import.meta.dirname, "../src/shared/tokens.css"), "utf-8");
+    expect(css).toContain(".p-header {");
+    expect(css).toContain("min-height: 28px;");
+    expect(css).toMatch(/\.p-wordmark \{[^}]*white-space:\s*nowrap;/s);
+    expect(css).toMatch(/\.p-status \{[^}]*display:\s*inline-flex;/s);
+    expect(css).toMatch(/\.p-status \{[^}]*height:\s*22px;/s);
+    expect(css).toMatch(/\.p-status \{[^}]*max-width:\s*168px;/s);
+    expect(css).toMatch(/\.p-status \{[^}]*white-space:\s*nowrap;/s);
+    expect(tokensCss).toContain('[data-theme="light"]');
+    expect(tokensCss).toContain('[data-theme="dark"]');
+    expect(tokensCss).toContain("prefers-color-scheme: dark");
+    expect(tokensCss).toContain("#f6f1e8");
+    expect(tokensCss).toContain("#151412");
+    expect(tokensCss).toContain("#0f766e");
   });
 });
 

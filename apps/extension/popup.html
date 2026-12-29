@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="system">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -8,138 +8,197 @@
   </head>
   <body>
     <main class="popup">
-      <header class="header">
-        <div class="title-row">
-          <h1>ReadLayout Aloud</h1>
-          <span class="pill" id="pill-tts">TTS Idle</span>
+      <header class="p-header">
+        <div class="p-brand">
+          <span class="app-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24">
+              <rect x="3" y="7" width="4" height="10" rx="1.6" fill="currentColor" />
+              <rect x="10" y="3.5" width="4" height="17" rx="1.6" fill="currentColor" />
+              <rect x="17" y="5.5" width="4" height="13" rx="1.6" fill="currentColor" />
+            </svg>
+          </span>
+          <h1 class="p-wordmark">ReadLayout Aloud</h1>
         </div>
-        <div class="sub-row">
-          <span class="sub">Layout-aware local Read Aloud</span>
-          <span class="pill muted" id="pill-student">Student Idle</span>
-        </div>
+        <span class="p-status is-idle" id="pill-status" title="TTS: TTS Idle · AI Rewriter: Student ONNX Idle">
+          <span class="p-status-dot" aria-hidden="true"></span>
+          <span id="pill-status-text">Idle</span>
+        </span>
       </header>
 
-      <section id="pdf-banner" class="banner hidden">
+      <section id="pdf-banner" class="p-banner hidden">
         <span>PDF detected in active tab.</span>
-        <button id="btn-open-pdf" class="btn small primary">Open in PDF Reader</button>
+        <button id="btn-open-pdf" class="p-btn is-sm is-accent-soft" type="button">Open Reader</button>
       </section>
 
-      <section id="reading-tab-bar" class="reading-tab hidden">
-        <div class="reading-tab-info">
-          <span id="rt-dot" class="status-dot"></span>
-          <div class="reading-tab-text">
-            <span id="rt-label" class="rt-label">Playing tab</span>
-            <span id="rt-title" class="rt-title"></span>
+      <section id="reading-tab-bar" class="p-tabstrip hidden">
+        <div class="p-tabinfo">
+          <span id="rt-dot" class="p-tabdot" aria-hidden="true"></span>
+          <div class="p-tabtext">
+            <span id="rt-label" class="p-tablabel">Reading tab</span>
+            <span id="rt-title" class="p-tabtitle"></span>
           </div>
         </div>
-        <button id="btn-goto-tab" class="btn small">Go to Tab ↗</button>
+        <button id="btn-goto-tab" class="p-btn is-sm" type="button">Go to Tab ↗</button>
       </section>
 
-      <section class="primary-actions">
-        <button id="btn-read" class="btn primary wide">Read Article</button>
-        <div class="transport">
-          <button id="btn-prev" class="btn" title="Previous segment">Prev</button>
-          <button id="btn-rewind" class="btn" title="Rewind 5 seconds">-5s</button>
-          <button id="btn-play-pause" class="btn" title="Play / Pause / Resume">Play</button>
-          <button id="btn-next" class="btn" title="Next segment">Next</button>
-          <button id="btn-stop" class="btn danger" title="Stop">Stop</button>
+      <section class="p-actions">
+        <button id="btn-read" class="p-btn is-primary" type="button">Read Article</button>
+        <div class="p-transport">
+          <button id="btn-prev" class="p-btn p-tbtn" type="button" title="Previous segment" aria-label="Previous segment">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M19 20 9 12l10-8v16Z" />
+              <path d="M5 19V5" />
+            </svg>
+          </button>
+          <button id="btn-rewind" class="p-btn p-tbtn" type="button" title="Rewind 5 seconds" aria-label="Rewind 5 seconds">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+              <path d="M3 3v5h5" />
+            </svg>
+            <span>5s</span>
+          </button>
+          <button id="btn-play-pause" class="p-btn p-tbtn" type="button" title="Play" aria-label="Play">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="m7 4 12 8-12 8V4Z" />
+            </svg>
+          </button>
+          <button id="btn-next" class="p-btn p-tbtn" type="button" title="Next segment" aria-label="Next segment">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="m5 4 10 8-10 8V4Z" />
+              <path d="M19 5v14" />
+            </svg>
+          </button>
+          <button id="btn-stop" class="p-btn p-tbtn" type="button" title="Stop" aria-label="Stop">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <rect x="6" y="6" width="12" height="12" rx="1.8" />
+            </svg>
+          </button>
         </div>
       </section>
 
-      <section class="card now-playing">
-        <div class="meta-row">
-          <span id="np-progress">Ready</span>
-          <div class="chips">
-            <span class="chip" id="np-kind">—</span>
-            <span class="chip teal" id="np-source">Direct</span>
+      <section class="p-now">
+        <div class="p-now-meta">
+          <span id="np-progress" class="p-progress">Ready</span>
+          <span id="np-source" class="p-tag">Direct</span>
+        </div>
+        <p id="np-text" class="p-preview">
+          Click Read Article, or highlight text / right-click any table or equation.
+        </p>
+        <div id="fallback-box" class="p-fallback hidden">
+          <span id="fallback-reason" class="p-fallback-reason"></span>
+          <div class="p-fallback-actions">
+            <button id="btn-override-student" class="p-btn is-sm" type="button">Use AI rewrite</button>
+            <button id="btn-retry-student" class="p-btn is-sm" type="button">Retry</button>
           </div>
         </div>
-        <p id="np-text" class="preview">Click Read Article, or highlight text / right-click any table or equation.</p>
-        <div id="fallback-box" class="fallback-box hidden">
-          <span id="fallback-reason" class="fallback-reason"></span>
-          <div class="fallback-actions">
-            <button id="btn-override-student" class="btn small">Use Student anyway</button>
-            <button id="btn-retry-student" class="btn small">Retry</button>
-          </div>
-        </div>
-        <p id="np-error" class="error hidden"></p>
+        <p id="np-error" class="p-error hidden"></p>
       </section>
 
-      <section class="card settings">
-        <div class="grid-2">
-          <label>
-            Mode
-            <select id="sel-mode">
-              <option value="detailed">Detailed</option>
-              <option value="summary">Summary</option>
-            </select>
-          </label>
-          <label>
-            TTS Engine
-            <select id="sel-engine">
-              <option value="neutts-mini-1-wasm">NeuTTS Mini 1</option>
-              <option value="supertonic-3-onnx">Supertonic 3</option>
-            </select>
+      <section class="p-controls">
+        <div class="p-row-2">
+          <div class="p-field">
+            <span class="p-label">Reading mode</span>
+            <div class="p-seg" id="seg-mode" role="group" aria-label="Reading mode">
+              <button type="button" data-mode="detailed" class="is-selected" aria-pressed="true">Detailed</button>
+              <button type="button" data-mode="summary" aria-pressed="false">Summary</button>
+            </div>
+          </div>
+          <label class="p-field" for="sel-voice">
+            <span class="p-label">Voice</span>
+            <select id="sel-voice" class="p-select"></select>
           </label>
         </div>
 
-        <div class="grid-2">
-          <label>
-            Voice
-            <select id="sel-voice"></select>
-          </label>
-          <label>
-            Language
-            <select id="sel-language"></select>
-          </label>
-        </div>
-
-        <div class="grid-2 speed-row">
-          <label>
-            Pause (ms)
-            <input id="inp-pause" type="number" min="0" max="1500" step="20" />
-          </label>
-          <label id="wrap-speed">
-            Speed (0.5x – 2x)
-            <div class="speed-control">
-              <input
-                id="rng-speed"
-                type="range"
-                min="0"
-                max="5"
-                step="1"
-                value="2"
-                aria-label="Playback speed preset"
-              />
+        <div class="p-field" id="wrap-speed">
+          <div class="p-label">
+            <label for="rng-speed">Speed</label>
+            <span class="p-speed-value-wrap">
               <input
                 id="inp-speed"
+                class="p-speed-input"
                 type="number"
                 min="0.5"
                 max="2"
                 step="0.05"
                 aria-label="Playback speed value"
               />
-            </div>
-            <div class="speed-ticks" aria-hidden="true">
-              <span>0.5</span><span>0.75</span><span>1</span><span>1.25</span><span>1.5</span><span>2</span>
-            </div>
-          </label>
-        </div>
-
-        <label class="checkbox-row">
-          <input id="chk-student" type="checkbox" />
-          <span>Use Student ONNX rewriter for tables &amp; math</span>
-        </label>
-
-        <div class="model-row">
-          <input id="inp-student-model" type="text" placeholder="HF repo ID (q4 ONNX)" />
-          <button id="btn-load-student" class="btn small">Preload</button>
+              <span aria-hidden="true">×</span>
+            </span>
+          </div>
+          <input
+            id="rng-speed"
+            class="p-range"
+            type="range"
+            min="0"
+            max="5"
+            step="1"
+            value="2"
+            aria-label="Playback speed preset"
+          />
+          <div class="p-speed-ticks" aria-hidden="true">
+            <span>0.5</span><span>0.75</span><span>1</span><span>1.25</span><span>1.5</span><span>2</span>
+          </div>
         </div>
       </section>
 
-      <footer class="footer">
-        <button id="btn-reader" class="link-btn">Open PDF / Markdown Reader</button>
-        <span class="hint">Alt+Shift+R</span>
+      <details id="settings-drawer" class="p-details">
+        <summary class="p-summary">
+          <span>Voice &amp; Model Settings</span>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="m6 9 6 6 6-6" />
+          </svg>
+        </summary>
+        <div class="p-drawer-body">
+          <div class="p-row-2">
+            <label class="p-field" for="sel-engine">
+              <span class="p-label">TTS Engine</span>
+              <select id="sel-engine" class="p-select">
+                <option value="neutts-mini-1-wasm">NeuTTS Mini 1</option>
+                <option value="supertonic-3-onnx">Supertonic 3</option>
+              </select>
+            </label>
+            <label class="p-field" for="sel-language">
+              <span class="p-label">Language</span>
+              <select id="sel-language" class="p-select"></select>
+            </label>
+          </div>
+
+          <div class="p-row-2">
+            <label class="p-field" for="inp-pause">
+              <span class="p-label">Pause (ms)</span>
+              <input id="inp-pause" class="p-input" type="number" min="0" max="1500" step="20" />
+            </label>
+            <label class="p-field" for="sel-theme">
+              <span class="p-label">Appearance</span>
+              <select id="sel-theme" class="p-select">
+                <option value="system">Match system</option>
+                <option value="light">Light</option>
+                <option value="dark">Dark</option>
+              </select>
+            </label>
+          </div>
+
+          <label class="p-check" for="chk-student">
+            <input id="chk-student" type="checkbox" />
+            <span>Rewrite tables &amp; math locally</span>
+          </label>
+
+          <div class="p-model-row">
+            <input
+              id="inp-student-model"
+              class="p-input"
+              type="text"
+              placeholder="HF repo ID (q4 ONNX)"
+              aria-label="Local AI model repository ID"
+            />
+            <button id="btn-load-student" class="p-btn is-sm" type="button">Preload</button>
+          </div>
+        </div>
+      </details>
+
+      <footer class="p-footer">
+        <button id="btn-reader" class="p-link" type="button">Open Document Reader</button>
+        <kbd class="p-kbd">Alt+Shift+R</kbd>
       </footer>
     </main>
     <script type="module" src="./src/popup/popup.ts"></script>

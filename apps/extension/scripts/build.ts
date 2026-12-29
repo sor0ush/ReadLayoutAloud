@@ -47,25 +47,50 @@ function pngChunk(type: string, data: Uint8Array): Buffer {
 
 function generateIconPng(size: number): Buffer {
   const raw = Buffer.alloc(size * (1 + size * 4));
-  const cx = size / 2;
-  const cy = size / 2;
-  const r = size * 0.44;
-  const radius = size * 0.22;
+  const samples = 4; // 4x4 supersampling for crisp edges at 16, 48, and 128px.
+  const totalSamples = samples * samples;
 
-  function insideRoundedRect(x: number, y: number): boolean {
-    const dx = Math.max(Math.abs(x - cx) - (r - radius), 0);
-    const dy = Math.max(Math.abs(y - cy) - (r - radius), 0);
-    return dx * dx + dy * dy <= radius * radius;
+  // Flat Editorial Teal (#0f766e) tile with warm-ivory (#f6f1e8) 3-bar glyph.
+  const bgR = 15;
+  const bgG = 118;
+  const bgB = 110;
+  const fgR = 246;
+  const fgG = 241;
+  const fgB = 232;
+
+  function insideRoundedRect(x: number, y: number, rx: number, ry: number, hw: number, hh: number, rad: number): boolean {
+    const dx = Math.max(Math.abs(x - rx) - (hw - rad), 0);
+    const dy = Math.max(Math.abs(y - ry) - (hh - rad), 0);
+    return dx * dx + dy * dy <= rad * rad;
   }
 
   for (let y = 0; y < size; y += 1) {
     const rowStart = y * (1 + size * 4);
     raw[rowStart] = 0;
     for (let x = 0; x < size; x += 1) {
+      let insideTile = 0;
+      let insideGlyph = 0;
+
+      for (let sy = 0; sy < samples; sy += 1) {
+        const py = (y + (sy + 0.5) / samples) / size;
+        for (let sx = 0; sx < samples; sx += 1) {
+          const px = (x + (sx + 0.5) / samples) / size;
+          if (!insideRoundedRect(px, py, 0.5, 0.5, 0.4375, 0.4375, 0.21)) {
+            continue;
+          }
+          insideTile += 1;
+          const inBar =
+            insideRoundedRect(px, py, 0.31, 0.5, 0.056, 0.14, 0.032) ||
+            insideRoundedRect(px, py, 0.5, 0.5, 0.056, 0.24, 0.032) ||
+            insideRoundedRect(px, py, 0.69, 0.5, 0.056, 0.18, 0.032);
+          if (inBar) {
+            insideGlyph += 1;
+          }
+        }
+      }
+
       const idx = rowStart + 1 + x * 4;
-      const px = x + 0.5;
-      const py = y + 0.5;
-      if (!insideRoundedRect(px, py)) {
+      if (insideTile === 0) {
         raw[idx] = 0;
         raw[idx + 1] = 0;
         raw[idx + 2] = 0;
@@ -73,29 +98,11 @@ function generateIconPng(size: number): Buffer {
         continue;
       }
 
-      // Indigo-to-teal subtle vertical gradient background.
-      const t = y / Math.max(1, size - 1);
-      let cr = Math.round(37 + (15 - 37) * t);
-      let cg = Math.round(99 + (118 - 99) * t);
-      let cb = Math.round(235 + (110 - 235) * t);
-
-      // Three crisp audio waveform bars centered in the icon.
-      const nx = (px - cx) / size;
-      const ny = (py - cy) / size;
-      const inBar =
-        (Math.abs(nx + 0.19) < 0.055 && Math.abs(ny) < 0.15) ||
-        (Math.abs(nx) < 0.055 && Math.abs(ny) < 0.25) ||
-        (Math.abs(nx - 0.19) < 0.055 && Math.abs(ny) < 0.18);
-      if (inBar) {
-        cr = 255;
-        cg = 255;
-        cb = 255;
-      }
-
-      raw[idx] = cr;
-      raw[idx + 1] = cg;
-      raw[idx + 2] = cb;
-      raw[idx + 3] = 255;
+      const fgMix = insideGlyph / insideTile;
+      raw[idx] = Math.round(bgR + (fgR - bgR) * fgMix);
+      raw[idx + 1] = Math.round(bgG + (fgG - bgG) * fgMix);
+      raw[idx + 2] = Math.round(bgB + (fgB - bgB) * fgMix);
+      raw[idx + 3] = Math.round((insideTile / totalSamples) * 255);
     }
   }
 
