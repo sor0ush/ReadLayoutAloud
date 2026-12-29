@@ -82,6 +82,9 @@ export interface PlaybackSnapshot {
   studentProgress: number | null;
   activeLanguage: string | null;
   activeVoice: string | null;
+  rewriteElapsedSec: number | null;
+  rewriteSlow: boolean;
+  rewriteHint: string | null;
   errorMessage: string | null;
   theme: ThemePreference;
 }
@@ -121,6 +124,7 @@ export type BackgroundRequest =
   | { type: "DOMVOX_JUMP_TO"; segmentId: string }
   | { type: "DOMVOX_OVERRIDE_STUDENT" }
   | { type: "DOMVOX_RETRY_STUDENT" }
+  | { type: "DOMVOX_SKIP_REWRITE" }
   | { type: "DOMVOX_FOCUS_READING_TAB" }
   | { type: "DOMVOX_SET_MODE"; readingMode: ReadingMode }
   | { type: "DOMVOX_UPDATE_SETTINGS"; settings: ExtensionSettings }
@@ -131,7 +135,7 @@ export type BackgroundRequest =
   | { type: "DOMVOX_OPEN_READER"; pdfUrl?: string }
   | { type: "DOMVOX_CHECK_TAB"; tabId?: number }
   | { type: "DOMVOX_OFFSCREEN_SNAPSHOT"; snapshot: PlaybackSnapshot }
-  | { type: "DOMVOX_CONTENT_ACTION"; action: "play_pause" | "rewind" | "prev" | "next" | "stop" | "toggle_mode" | "jump"; segmentId?: string };
+  | { type: "DOMVOX_CONTENT_ACTION"; action: "play_pause" | "rewind" | "prev" | "next" | "stop" | "toggle_mode" | "jump" | "skip_rewrite"; segmentId?: string };
 
 export type OffscreenCommand =
   | { target: "offscreen"; type: "OFFSCREEN_START"; sessionId: string; tabId: number | null; doc: ExtractedDocument; settings: ExtensionSettings }
@@ -143,6 +147,7 @@ export type OffscreenCommand =
   | { target: "offscreen"; type: "OFFSCREEN_JUMP_TO"; segmentId: string }
   | { target: "offscreen"; type: "OFFSCREEN_OVERRIDE_STUDENT" }
   | { target: "offscreen"; type: "OFFSCREEN_RETRY_STUDENT" }
+  | { target: "offscreen"; type: "OFFSCREEN_SKIP_REWRITE" }
   | { target: "offscreen"; type: "OFFSCREEN_UPDATE_SETTINGS"; settings: ExtensionSettings }
   | { target: "offscreen"; type: "OFFSCREEN_LOAD_TTS"; settings: ExtensionSettings }
   | { target: "offscreen"; type: "OFFSCREEN_LOAD_STUDENT"; modelId: string; settings: ExtensionSettings }
@@ -187,6 +192,9 @@ export function createIdleSnapshot(
     studentProgress: null,
     activeLanguage: null,
     activeVoice: null,
+    rewriteElapsedSec: null,
+    rewriteSlow: false,
+    rewriteHint: null,
     errorMessage: null,
     theme,
   };

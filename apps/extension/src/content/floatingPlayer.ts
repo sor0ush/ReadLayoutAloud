@@ -7,6 +7,7 @@ export interface FloatingPlayerCallbacks {
   onNext: () => void;
   onStop: () => void;
   onToggleMode: () => void;
+  onSkipRewrite?: () => void;
 }
 
 const HOST_ID = "domvox-shadow-host";
@@ -31,7 +32,9 @@ export class FloatingPlayerOverlay {
     source: HTMLSpanElement;
     modeBtn: HTMLButtonElement;
     playBtn: HTMLButtonElement;
+    skipBtn: HTMLButtonElement;
     status: HTMLDivElement;
+    hint: HTMLDivElement;
   } | null = null;
   private readonly callbacks: FloatingPlayerCallbacks;
 
@@ -175,6 +178,39 @@ export class FloatingPlayerOverlay {
           overflow: hidden;
           text-overflow: ellipsis;
         }
+        .rewrite-rail {
+          display: none;
+          height: 2px;
+          border-radius: 999px;
+          background: var(--fill);
+          overflow: hidden;
+        }
+        .bar.is-rewriting .rewrite-rail {
+          display: block;
+        }
+        .rewrite-bar {
+          width: 38%;
+          height: 100%;
+          border-radius: 999px;
+          background: var(--accent);
+          animation: rl-indeterminate 2.4s ease-in-out infinite;
+        }
+        @keyframes rl-indeterminate {
+          0% { transform: translateX(-110%); }
+          100% { transform: translateX(280%); }
+        }
+        .hint {
+          display: none;
+          font-size: 11px;
+          color: var(--muted);
+          line-height: 1.3;
+        }
+        .hint.is-visible {
+          display: block;
+        }
+        .hidden {
+          display: none !important;
+        }
         .controls {
           display: flex;
           align-items: center;
@@ -235,6 +271,7 @@ export class FloatingPlayerOverlay {
         }
         @media (prefers-reduced-motion: reduce) {
           button { transition: none; }
+          .rewrite-bar { animation: none; width: 100%; transform: none; }
         }
       </style>
       <div class="bar" data-theme="system" role="region" aria-label="ReadLayout Aloud player">
@@ -246,7 +283,9 @@ export class FloatingPlayerOverlay {
           </div>
           <span class="badge" data-el="source">Direct</span>
         </div>
+        <div class="rewrite-rail" aria-hidden="true"><div class="rewrite-bar"></div></div>
         <div class="status" data-el="status">Ready</div>
+        <div class="hint" data-el="hint"></div>
         <div class="controls">
           <button type="button" class="icon-only" data-action="prev" title="Previous segment" aria-label="Previous segment">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 20 9 12l10-8v16Z"/><path d="M5 19V5"/></svg>
@@ -261,6 +300,7 @@ export class FloatingPlayerOverlay {
           <button type="button" class="icon-only" data-action="next" title="Next segment" aria-label="Next segment">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 4 10 8-10 8V4Z"/><path d="M19 5v14"/></svg>
           </button>
+          <button type="button" class="is-accent-soft hidden" data-el="skip" data-action="skip-rewrite" title="Read basic version now">Read basic</button>
           <button type="button" class="spacer" data-el="mode" data-action="mode" title="Toggle detailed / summary mode">Detailed</button>
           <button type="button" class="icon-only" data-action="stop" title="Stop and close" aria-label="Stop and close">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
@@ -274,6 +314,7 @@ export class FloatingPlayerOverlay {
     shadow.querySelector('[data-action="play"]')?.addEventListener("click", () => this.callbacks.onPlayPause());
     shadow.querySelector('[data-action="next"]')?.addEventListener("click", () => this.callbacks.onNext());
     shadow.querySelector('[data-action="mode"]')?.addEventListener("click", () => this.callbacks.onToggleMode());
+    shadow.querySelector('[data-action="skip-rewrite"]')?.addEventListener("click", () => this.callbacks.onSkipRewrite?.());
     shadow.querySelector('[data-action="stop"]')?.addEventListener("click", () => this.callbacks.onStop());
 
     (document.documentElement ?? document.body).appendChild(host);
@@ -284,7 +325,9 @@ export class FloatingPlayerOverlay {
       source: shadow.querySelector('[data-el="source"]') as HTMLSpanElement,
       modeBtn: shadow.querySelector('[data-el="mode"]') as HTMLButtonElement,
       playBtn: shadow.querySelector('[data-el="play"]') as HTMLButtonElement,
+      skipBtn: shadow.querySelector('[data-el="skip"]') as HTMLButtonElement,
       status: shadow.querySelector('[data-el="status"]') as HTMLDivElement,
+      hint: shadow.querySelector('[data-el="hint"]') as HTMLDivElement,
     };
   }
 
@@ -328,8 +371,21 @@ export class FloatingPlayerOverlay {
       this.els.playBtn.classList.remove("is-accent-soft");
     }
 
+    const isRewriting = snapshot.activeRewriteSource === "rewriting";
+    this.els.bar.classList.toggle("is-rewriting", isRewriting);
+    this.els.skipBtn.classList.toggle("hidden", !(isRewriting && snapshot.rewriteSlow));
+    if (isRewriting && snapshot.rewriteSlow && snapshot.rewriteHint) {
+      this.els.hint.textContent = snapshot.rewriteHint;
+      this.els.hint.classList.add("is-visible");
+    } else {
+      this.els.hint.textContent = "";
+      this.els.hint.classList.remove("is-visible");
+    }
+
     if (snapshot.errorMessage) {
       this.els.status.textContent = snapshot.errorMessage;
+    } else if (isRewriting) {
+      this.els.status.textContent = snapshot.activeSpokenText;
     } else if (snapshot.ttsState === "loading") {
       this.els.status.textContent = snapshot.ttsDetail;
     } else if (snapshot.playbackState === "loading") {

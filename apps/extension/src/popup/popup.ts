@@ -95,7 +95,11 @@ const btnNext = document.getElementById("btn-next") as HTMLButtonElement;
 const btnStop = document.getElementById("btn-stop") as HTMLButtonElement;
 const npProgress = document.getElementById("np-progress") as HTMLSpanElement;
 const npSource = document.getElementById("np-source") as HTMLSpanElement;
+const npRewriteRail = document.getElementById("np-rewrite-rail") as HTMLDivElement;
 const npText = document.getElementById("np-text") as HTMLParagraphElement;
+const rewriteSlowBox = document.getElementById("rewrite-slow-box") as HTMLDivElement;
+const rewriteSlowHint = document.getElementById("rewrite-slow-hint") as HTMLSpanElement;
+const btnSkipRewrite = document.getElementById("btn-skip-rewrite") as HTMLButtonElement;
 const fallbackBox = document.getElementById("fallback-box") as HTMLDivElement;
 const fallbackReasonEl = document.getElementById("fallback-reason") as HTMLSpanElement;
 const btnOverrideStudent = document.getElementById("btn-override-student") as HTMLButtonElement;
@@ -437,6 +441,17 @@ function renderSnapshot(snapshot: PlaybackSnapshot): void {
     npText.textContent = snapshot.title;
   }
 
+  const isRewriting = snapshot.activeRewriteSource === "rewriting";
+  npRewriteRail.classList.toggle("hidden", !isRewriting);
+  if (isRewriting && snapshot.rewriteSlow) {
+    rewriteSlowHint.textContent =
+      snapshot.rewriteHint ?? "Running locally in Chrome — wait or read basic now.";
+    rewriteSlowBox.classList.remove("hidden");
+  } else {
+    rewriteSlowHint.textContent = "";
+    rewriteSlowBox.classList.add("hidden");
+  }
+
   if (snapshot.activeRewriteSource === "fallback_js" && snapshot.activeFallbackReason) {
     fallbackReasonEl.textContent = snapshot.activeFallbackReason;
     btnOverrideStudent.disabled = !(snapshot.activeRawStudentText && snapshot.activeRawStudentText.trim());
@@ -648,6 +663,16 @@ async function init(): Promise<void> {
       if (res.snapshot) renderSnapshot(res.snapshot as PlaybackSnapshot);
     } finally {
       btnRetryStudent.disabled = false;
+    }
+  });
+
+  btnSkipRewrite.addEventListener("click", async () => {
+    btnSkipRewrite.disabled = true;
+    try {
+      const res = await sendBg({ type: "DOMVOX_SKIP_REWRITE" });
+      if (res.snapshot) renderSnapshot(res.snapshot as PlaybackSnapshot);
+    } finally {
+      btnSkipRewrite.disabled = false;
     }
   });
 

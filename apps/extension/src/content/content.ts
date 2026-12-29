@@ -109,6 +109,7 @@ if (!window.__domvoxContentLoaded) {
       sendBackgroundAction({ type: "DOMVOX_CONTENT_ACTION", action: "stop" });
     },
     onToggleMode: () => sendBackgroundAction({ type: "DOMVOX_CONTENT_ACTION", action: "toggle_mode" }),
+    onSkipRewrite: () => sendBackgroundAction({ type: "DOMVOX_CONTENT_ACTION", action: "skip_rewrite" }),
   });
 
   function cleanupUi(): void {
@@ -335,7 +336,12 @@ if (!window.__domvoxContentLoaded) {
         cleanupUi();
       } else {
         sessionActive = true;
-        highlightPageSegment(document, snap.activeSegmentId, true);
+        highlightPageSegment(
+          document,
+          snap.activeSegmentId,
+          true,
+          snap.activeRewriteSource === "rewriting",
+        );
         overlay.update(snap);
       }
       sendResponse({ ok: true });

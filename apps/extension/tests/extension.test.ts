@@ -41,6 +41,7 @@ import {
   resolveSessionVoiceAndLanguage,
 } from "../src/shared/languageDetect.ts";
 import { DownloadProgressTracker, PROGRESS_THROTTLE_MS } from "../src/shared/downloadProgress.ts";
+import { SLOW_REWRITE_THRESHOLD_MS, formatRewriteProgress } from "../src/shared/rewriteStatus.ts";
 import { createOnboardingSampleDocument } from "../src/popup/sampleDoc.ts";
 import { compactPillText, summarizeStatusPill } from "../src/popup/pillText.ts";
 
@@ -901,6 +902,86 @@ describe("v0.1 roadmap features: model registry, auto language, and onboarding s
       percent: 10,
       shouldEmit: true,
     });
+  });
+
+  test("formatRewriteProgress produces calm staged copy for fast, >2s slow, 6s+, and model-loading states", () => {
+    expect(
+      formatRewriteProgress({
+        kind: "table",
+        rowCount: 8,
+        elapsedMs: 500,
+        studentLoading: false,
+        studentProgress: null,
+      }),
+    ).toEqual({
+      headline: "Turning 8-row table into natural speech…",
+      hint: null,
+      isSlow: false,
+      elapsedSec: 0,
+    });
+
+    expect(
+      formatRewriteProgress({
+        kind: "math",
+        rowCount: null,
+        elapsedMs: SLOW_REWRITE_THRESHOLD_MS,
+        studentLoading: false,
+        studentProgress: null,
+      }),
+    ).toEqual({
+      headline: "Rewriting equation locally · 2s",
+      hint: "Running locally in Chrome — wait for natural narration or read basic now.",
+      isSlow: true,
+      elapsedSec: 2,
+    });
+
+    expect(
+      formatRewriteProgress({
+        kind: "table",
+        rowCount: null,
+        elapsedMs: 8200,
+        studentLoading: false,
+        studentProgress: null,
+      }),
+    ).toEqual({
+      headline: "Still rewriting table locally · 8s",
+      hint: "Complex blocks take a few seconds locally, or read the basic version now.",
+      isSlow: true,
+      elapsedSec: 8,
+    });
+
+    expect(
+      formatRewriteProgress({
+        kind: "table",
+        rowCount: 4,
+        elapsedMs: 4000,
+        studentLoading: true,
+        studentProgress: 42,
+      }),
+    ).toEqual({
+      headline: "Loading local Layout AI (42%) · 4s",
+      hint: "Initializing the local model — or read the basic version now.",
+      isSlow: true,
+      elapsedSec: 4,
+    });
+  });
+
+  test("highlightPageSegment sets and clears data-domvox-rewriting cleanly", () => {
+    const { document } = makeDoc('<main><table data-seg-id="seg-1"><tr><td>A</td></tr></table></main>');
+    const table = document.querySelector("table")!;
+
+    highlightPageSegment(document, "seg-1", false, true);
+    expect(table.getAttribute("data-domvox-active")).toBe("true");
+    expect(table.getAttribute("data-domvox-rewriting")).toBe("true");
+
+    highlightPageSegment(document, "seg-1", false, false);
+    expect(table.getAttribute("data-domvox-active")).toBe("true");
+    expect(table.getAttribute("data-domvox-rewriting")).toBeNull();
+
+    highlightPageSegment(document, "seg-1", false, true);
+    highlightPageSegment(document, null, false, false);
+    expect(table.getAttribute("data-domvox-active")).toBeNull();
+    expect(table.getAttribute("data-domvox-rewriting")).toBeNull();
   });
 });
 

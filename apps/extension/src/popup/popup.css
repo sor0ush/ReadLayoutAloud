@@ -570,6 +570,57 @@ body {
   overflow: hidden;
 }
 
+.p-rewrite-rail {
+  height: 2px;
+  border-radius: 999px;
+  background: var(--fill);
+  overflow: hidden;
+}
+
+.p-rewrite-bar {
+  width: 38%;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--accent);
+  animation: p-indeterminate 2.4s ease-in-out infinite;
+}
+
+@keyframes p-indeterminate {
+  0% {
+    transform: translateX(-110%);
+  }
+  100% {
+    transform: translateX(280%);
+  }
+}
+
+.p-rewrite-slow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 9px;
+  border-radius: var(--r-ctrl);
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+
+.p-rewrite-hint {
+  font-size: 11px;
+  line-height: 1.35;
+  color: var(--muted);
+  min-width: 0;
+  flex: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .p-rewrite-bar {
+    animation: none;
+    width: 100%;
+    transform: none;
+  }
+}
+
 .p-fallback {
   display: flex;
   flex-direction: column;

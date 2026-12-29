@@ -13,6 +13,7 @@ import {
   resolveSessionVoiceAndLanguage,
 } from "../shared/languageDetect.ts";
 import { clearStudentModelCache } from "../shared/modelCache.ts";
+import { REWRITE_TICK_MS, formatRewriteProgress } from "../shared/rewriteStatus.ts";
 import {
   createIdleSnapshot,
   type ExtractedDocument,
@@ -52,6 +53,28 @@ let sessionLanguage: string = settings.language === AUTO_LANGUAGE_CODE ? "en" : 
 let sessionVoice: string = settings.voice;
 let loadingTtsPromise: Promise<void> | null = null;
 let loadingStudentPromise: Promise<void> | null = null;
+
+let rewriteElapsedSec: number | null = null;
+let rewriteSlow = false;
+let rewriteHint: string | null = null;
+let rewriteTimer: ReturnType<typeof globalThis.setInterval> | null = null;
+let skipActiveRewriteResolve: (() => void) | null = null;
+let activeRewriteToken = 0;
+
+function clearActiveRewriteTracking(triggerSkip = false): void {
+  if (rewriteTimer !== null) {
+    globalThis.clearInterval(rewriteTimer);
+    rewriteTimer = null;
+  }
+  rewriteElapsedSec = null;
+  rewriteSlow = false;
+  rewriteHint = null;
+  const skipFn = skipActiveRewriteResolve;
+  skipActiveRewriteResolve = null;
+  if (triggerSkip && skipFn) {
+    skipFn();
+  }
+}
 
 let idleUnloadTimer: ReturnType<typeof globalThis.setTimeout> | null = null;
 
@@ -112,6 +135,9 @@ function buildSnapshot(): PlaybackSnapshot {
     studentProgress,
     activeLanguage,
     activeVoice: currentDoc ? sessionVoice : null,
+    rewriteElapsedSec,
+    rewriteSlow,
+    rewriteHint,
     errorMessage,
     theme: settings.theme,
   };
@@ -363,16 +389,82 @@ const player = new PlaybackQueueController(ttsManager, {
       return baseline;
     }
 
+    const myToken = ++activeRewriteToken;
+    const startedAt = Date.now();
     activeRewriteSource = "rewriting";
     activeStudentBackend = null;
     activeFallbackReason = null;
     activeRawStudentText = null;
-    activeSpokenText = `Rewriting ${seg.kind} with Student ONNX…`;
-    broadcastSnapshot();
+
+    const publishRewriteStatus = (elapsedMs: number): void => {
+      const info = formatRewriteProgress({
+        kind: seg.kind,
+        rowCount: seg.row_count ?? null,
+        elapsedMs,
+        studentLoading: studentState === "loading",
+        studentProgress,
+      });
+      activeSpokenText = info.headline;
+      rewriteElapsedSec = info.isSlow ? info.elapsedSec : null;
+      rewriteSlow = info.isSlow;
+      rewriteHint = info.hint;
+      broadcastSnapshot();
+    };
+
+    clearActiveRewriteTracking(false);
+    publishRewriteStatus(0);
+    rewriteTimer = globalThis.setInterval(() => {
+      if (myToken !== activeRewriteToken || activeRewriteSource !== "rewriting") {
+        clearActiveRewriteTracking(false);
+        return;
+      }
+      publishRewriteStatus(Date.now() - startedAt);
+    }, REWRITE_TICK_MS);
+
+    const skipPromise = new Promise<"skipped">((resolve) => {
+      skipActiveRewriteResolve = () => resolve("skipped");
+    });
+
+    const rewriteWork = (async () => {
+      await ensureStudentLoaded(settings.studentModelId);
+      return studentManager.rewriteSegment(seg, settings.readingMode, baseline, "high");
+    })();
 
     try {
-      await ensureStudentLoaded(settings.studentModelId);
-      const entry = await studentManager.rewriteSegment(seg, settings.readingMode, baseline, "high");
+      const outcome = await Promise.race([
+        rewriteWork.then((entry) => ({ status: "done" as const, entry })),
+        skipPromise.then(() => ({ status: "skipped" as const })),
+      ]);
+
+      if (outcome.status === "skipped" || myToken !== activeRewriteToken) {
+        clearActiveRewriteTracking(false);
+        // Cache quietly if the background rewrite still finishes later.
+        void rewriteWork
+          .then((entry) => {
+            const source: RewriteSource = entry.usedFallback ? "fallback_js" : "student_onnx";
+            rewrittenBySegId.set(segId, {
+              spoken: entry.spokenText,
+              source,
+              rawStudentText: entry.rawStudentText,
+              fallbackReason: entry.usedFallback ? entry.guardrail.reason : null,
+              backend: entry.backend,
+            });
+          })
+          .catch(() => {});
+
+        if (myToken === activeRewriteToken) {
+          activeSpokenText = baseline;
+          activeRewriteSource = "baseline_js";
+          activeStudentBackend = null;
+          activeFallbackReason = null;
+          activeRawStudentText = null;
+          broadcastSnapshot();
+        }
+        return baseline;
+      }
+
+      clearActiveRewriteTracking(false);
+      const entry = outcome.entry;
       const source: RewriteSource = entry.usedFallback ? "fallback_js" : "student_onnx";
       const fallbackReason = entry.usedFallback ? entry.guardrail.reason : null;
       rewrittenBySegId.set(segId, {
@@ -391,6 +483,10 @@ const player = new PlaybackQueueController(ttsManager, {
       triggerStudentLookahead(idx);
       return entry.spokenText;
     } catch (err) {
+      if (myToken !== activeRewriteToken) {
+        return baseline;
+      }
+      clearActiveRewriteTracking(false);
       const msg = err instanceof Error ? err.message : String(err);
       studentUnavailableReason = msg;
       studentState = "error";
@@ -498,6 +594,7 @@ function applySettings(next: ExtensionSettings): void {
 async function handleCommand(cmd: OffscreenCommand): Promise<PlaybackSnapshot> {
   switch (cmd.type) {
     case "OFFSCREEN_START": {
+      clearActiveRewriteTracking(true);
       clearIdleUnloadTimer();
       applySettings(cmd.settings);
       sessionId = cmd.sessionId;
@@ -542,6 +639,7 @@ async function handleCommand(cmd: OffscreenCommand): Promise<PlaybackSnapshot> {
       return buildSnapshot();
     }
     case "OFFSCREEN_STOP": {
+      clearActiveRewriteTracking(true);
       player.resetTracking();
       currentDoc = null;
       sessionId = null;
@@ -561,20 +659,27 @@ async function handleCommand(cmd: OffscreenCommand): Promise<PlaybackSnapshot> {
       return buildSnapshot();
     }
     case "OFFSCREEN_NEXT": {
+      clearActiveRewriteTracking(true);
       void player.next();
       return buildSnapshot();
     }
     case "OFFSCREEN_PREV": {
+      clearActiveRewriteTracking(true);
       void player.prev();
       return buildSnapshot();
     }
     case "OFFSCREEN_JUMP_TO": {
+      clearActiveRewriteTracking(true);
       if (currentDoc) {
         const idx = currentDoc.segments.findIndex((s) => s.segment_id === cmd.segmentId);
         if (idx >= 0) {
           void player.play(idx);
         }
       }
+      return buildSnapshot();
+    }
+    case "OFFSCREEN_SKIP_REWRITE": {
+      clearActiveRewriteTracking(true);
       return buildSnapshot();
     }
     case "OFFSCREEN_OVERRIDE_STUDENT": {

@@ -47,7 +47,15 @@ function updateExtensionBadge(snapshot: PlaybackSnapshot): void {
   const progress = snapshot.totalSegments > 0 ? ` (${num}/${snapshot.totalSegments})` : "";
   const label = snapshot.title || "ReadLayout Aloud";
 
-  if (snapshot.playbackState === "playing") {
+  if (snapshot.activeRewriteSource === "rewriting") {
+    void chrome.action.setBadgeText({ text: "AI" });
+    void chrome.action.setBadgeBackgroundColor({ color: "#0f766e" });
+    const title =
+      snapshot.rewriteSlow && snapshot.rewriteElapsedSec !== null
+        ? `ReadLayout Aloud: Rewriting locally (${snapshot.rewriteElapsedSec}s)…`
+        : `ReadLayout Aloud: Rewriting ${label}…`;
+    void chrome.action.setTitle({ title });
+  } else if (snapshot.playbackState === "playing") {
     void chrome.action.setBadgeText({ text: "▶" });
     void chrome.action.setBadgeBackgroundColor({ color: "#1c1915" });
     void chrome.action.setTitle({ title: `ReadLayout Aloud Playing: ${label}${progress}` });
@@ -449,6 +457,14 @@ chrome.runtime.onMessage.addListener((msg: BackgroundRequest, sender, sendRespon
         await relaySnapshotToTab(snapshot);
         return { ok: true, snapshot };
       }
+      case "DOMVOX_SKIP_REWRITE": {
+        const snapshot = await sendToOffscreen({
+          target: "offscreen",
+          type: "OFFSCREEN_SKIP_REWRITE",
+        });
+        await relaySnapshotToTab(snapshot);
+        return { ok: true, snapshot };
+      }
       case "DOMVOX_SET_MODE": {
         const cur = await loadSettings();
         const updated = await saveSettings({ ...cur, readingMode: msg.readingMode });
@@ -549,6 +565,14 @@ chrome.runtime.onMessage.addListener((msg: BackgroundRequest, sender, sendRespon
               segmentId: msg.segmentId,
             }),
           };
+        }
+        if (msg.action === "skip_rewrite") {
+          const snapshot = await sendToOffscreen({
+            target: "offscreen",
+            type: "OFFSCREEN_SKIP_REWRITE",
+          });
+          await relaySnapshotToTab(snapshot);
+          return { ok: true, snapshot };
         }
         return { ok: false };
       }

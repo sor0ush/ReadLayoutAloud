@@ -542,10 +542,34 @@ export function injectDomvoxHighlightStyles(doc: Document): void {
       outline-offset: 3px;
       background-color: rgba(15, 118, 110, 0.13) !important;
     }
+    @keyframes domvox-rewrite-breath {
+      0%, 100% {
+        outline-color: rgba(15, 118, 110, 0.78);
+      }
+      50% {
+        outline-color: rgba(15, 118, 110, 0.28);
+      }
+    }
+    [data-seg-id][data-domvox-active="true"][data-domvox-rewriting="true"] {
+      animation: domvox-rewrite-breath 2.4s ease-in-out infinite;
+    }
     @media (prefers-color-scheme: dark) {
       [data-seg-id][data-domvox-active="true"] {
         outline-color: rgba(45, 164, 151, 0.78) !important;
         background-color: rgba(45, 164, 151, 0.18) !important;
+      }
+      @keyframes domvox-rewrite-breath {
+        0%, 100% {
+          outline-color: rgba(45, 164, 151, 0.82);
+        }
+        50% {
+          outline-color: rgba(45, 164, 151, 0.3);
+        }
+      }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      [data-seg-id][data-domvox-active="true"][data-domvox-rewriting="true"] {
+        animation: none;
       }
     }
   `;
@@ -610,6 +634,7 @@ export function clearDomvoxHighlightAttrs(doc: Document): void {
     existing.removeAttribute("data-seg-id");
     existing.removeAttribute("data-seg-ids");
     existing.removeAttribute("data-domvox-active");
+    existing.removeAttribute("data-domvox-rewriting");
   }
 }
 
@@ -1103,15 +1128,20 @@ export function highlightPageSegment(
   doc: Document | null,
   segmentId: string | null,
   scroll = true,
+  rewriting = false,
 ): void {
   if (!doc?.body) return;
   for (const prev of Array.from(doc.querySelectorAll('[data-domvox-active="true"]'))) {
     prev.removeAttribute("data-domvox-active");
+    prev.removeAttribute("data-domvox-rewriting");
   }
   if (!segmentId) return;
   const target = doc.querySelector(`[data-seg-id="${segmentId}"], [data-seg-ids~="${segmentId}"]`);
   if (!target) return;
   target.setAttribute("data-domvox-active", "true");
+  if (rewriting) {
+    target.setAttribute("data-domvox-rewriting", "true");
+  }
   if (scroll) {
     target.scrollIntoView({ behavior: "smooth", block: "center" });
   }
