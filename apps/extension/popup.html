@@ -25,6 +25,61 @@
         </span>
       </header>
 
+      <section id="onboarding-card" class="p-onboarding hidden" aria-label="First-run local model setup">
+        <div class="p-ob-head">
+          <h2>Set up local voice &amp; layout AI</h2>
+          <p>
+            Everything runs in Chrome. The Layout AI model turns tables and math into natural eyes-free prose.
+          </p>
+        </div>
+
+        <div class="p-ob-items">
+          <div class="p-ob-item">
+            <div class="p-ob-meta">
+              <strong>Voice Engine</strong>
+              <span id="ob-tts-status" class="p-ob-status">~85 MB</span>
+            </div>
+            <div class="p-ob-sub">NeuTTS Mini 1 · local speech synthesis</div>
+            <div class="p-ob-track" aria-hidden="true">
+              <div id="ob-tts-bar" class="p-ob-fill"></div>
+            </div>
+          </div>
+
+          <div class="p-ob-item">
+            <div class="p-ob-meta">
+              <span class="p-ob-name">
+                <strong>Layout AI Model</strong>
+                <span class="p-tag is-accent">Recommended</span>
+              </span>
+              <span id="ob-student-status" class="p-ob-status">~667 MB</span>
+            </div>
+            <div class="p-ob-sub">Qwen3.5-0.8B · natural table &amp; equation reading</div>
+            <div class="p-ob-track" aria-hidden="true">
+              <div id="ob-student-bar" class="p-ob-fill"></div>
+            </div>
+          </div>
+        </div>
+
+        <p id="ob-error" class="p-error hidden"></p>
+
+        <div class="p-ob-actions">
+          <button id="btn-ob-download-all" class="p-btn is-primary" type="button">
+            Download Voice &amp; Layout AI (~750 MB)
+          </button>
+          <div class="p-ob-secondary-row">
+            <button id="btn-ob-download-tts" class="p-btn is-sm" type="button">Voice Only (~85 MB)</button>
+            <button id="btn-ob-skip" class="p-link p-ob-skip" type="button">Skip for now</button>
+          </div>
+        </div>
+
+        <div id="ob-ready-row" class="p-ob-ready hidden">
+          <button id="btn-ob-test" class="p-btn is-sm is-accent-soft" type="button">
+            Test Voice &amp; Table Sample
+          </button>
+          <button id="btn-ob-done" class="p-btn is-sm is-primary-sm" type="button">Start Reading</button>
+        </div>
+      </section>
+
       <section id="pdf-banner" class="p-banner hidden">
         <span>PDF detected in active tab.</span>
         <button id="btn-open-pdf" class="p-btn is-sm is-accent-soft" type="button">Open Reader</button>
@@ -104,7 +159,7 @@
             </div>
           </div>
           <label class="p-field" for="sel-voice">
-            <span class="p-label">Voice</span>
+            <span id="lbl-voice" class="p-label">Voice</span>
             <select id="sel-voice" class="p-select"></select>
           </label>
         </div>
@@ -183,15 +238,34 @@
             <span>Rewrite tables &amp; math locally</span>
           </label>
 
-          <div class="p-model-row">
-            <input
-              id="inp-student-model"
-              class="p-input"
-              type="text"
-              placeholder="HF repo ID (q4 ONNX)"
-              aria-label="Local AI model repository ID"
-            />
-            <button id="btn-load-student" class="p-btn is-sm" type="button">Preload</button>
+          <div class="p-model-section">
+            <label class="p-field" for="sel-student-preset">
+              <span class="p-label">Layout AI Model</span>
+              <select id="sel-student-preset" class="p-select"></select>
+            </label>
+
+            <div id="custom-model-wrap" class="p-field hidden">
+              <input
+                id="inp-student-model"
+                class="p-input p-mono-input"
+                type="text"
+                placeholder="HF repo ID (Qwen3.5 q4 ONNX)"
+                aria-label="Custom Hugging Face model repository ID"
+              />
+              <span class="p-field-hint">Qwen3.5 ONNX q4 compatible repository</span>
+            </div>
+
+            <div class="p-cache-row">
+              <span id="cache-status" class="p-cache-status">Checking local cache…</span>
+              <div class="p-cache-actions">
+                <button id="btn-load-student" class="p-btn is-sm" type="button">Preload</button>
+                <button id="btn-clear-cache" class="p-btn is-sm" type="button">Clear</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="p-drawer-footer">
+            <button id="btn-show-onboarding" class="p-link" type="button">Setup guide</button>
           </div>
         </div>
       </details>

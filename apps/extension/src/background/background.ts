@@ -1,3 +1,4 @@
+import { detectLanguageLocally } from "../shared/languageDetect.ts";
 import {
   createIdleSnapshot,
   type BackgroundRequest,
@@ -150,6 +151,18 @@ async function relaySnapshotToTab(snapshot: PlaybackSnapshot): Promise<void> {
   await sendToTab(targetTabId, { type: "DOMVOX_SNAPSHOT", snapshot });
 }
 
+async function attachDetectedLanguage(doc: ExtractedDocument): Promise<ExtractedDocument> {
+  if (doc.segments.length === 0) {
+    return doc;
+  }
+  const sample = doc.segments
+    .map((seg) => seg.plain_text)
+    .join(" ")
+    .slice(0, 1200);
+  const detected = await detectLanguageLocally(sample, doc.pageLang, undefined, doc.url);
+  return { ...doc, detectedLanguage: detected.language };
+}
+
 async function startReadFromTab(
   targetTabId: number | undefined,
   mode: ExtractRequestMode,
@@ -213,12 +226,13 @@ async function startReadFromTab(
     await sendToTab(activeTabId, { type: "DOMVOX_CLEAR_UI" });
   }
   activeTabId = tab.id;
+  const enrichedDoc = await attachDetectedLanguage(doc);
   return sendToOffscreen({
     target: "offscreen",
     type: "OFFSCREEN_START",
     sessionId: nextSessionId(),
     tabId: tab.id,
-    doc,
+    doc: enrichedDoc,
     settings,
   });
 }
@@ -352,12 +366,13 @@ chrome.runtime.onMessage.addListener((msg: BackgroundRequest, sender, sendRespon
           await sendToTab(activeTabId, { type: "DOMVOX_CLEAR_UI" });
         }
         activeTabId = targetTab;
+        const enrichedDoc = await attachDetectedLanguage(msg.doc);
         const snapshot = await sendToOffscreen({
           target: "offscreen",
           type: "OFFSCREEN_START",
           sessionId: nextSessionId(),
           tabId: targetTab,
-          doc: msg.doc,
+          doc: enrichedDoc,
           settings,
         });
         return { ok: true, snapshot };
@@ -454,6 +469,15 @@ chrome.runtime.onMessage.addListener((msg: BackgroundRequest, sender, sendRespon
         await relaySnapshotToTab(snapshot);
         return { ok: true, snapshot, settings: updated };
       }
+      case "DOMVOX_LOAD_TTS": {
+        const cur = await loadSettings();
+        const snapshot = await sendToOffscreen({
+          target: "offscreen",
+          type: "OFFSCREEN_LOAD_TTS",
+          settings: cur,
+        });
+        return { ok: true, snapshot, settings: cur };
+      }
       case "DOMVOX_LOAD_STUDENT": {
         const cur = await loadSettings();
         const updated = await saveSettings({ ...cur, studentModelId: msg.modelId });
@@ -464,6 +488,13 @@ chrome.runtime.onMessage.addListener((msg: BackgroundRequest, sender, sendRespon
           settings: updated,
         });
         return { ok: true, snapshot, settings: updated };
+      }
+      case "DOMVOX_CLEAR_MODEL_CACHE": {
+        const snapshot = await sendToOffscreen({
+          target: "offscreen",
+          type: "OFFSCREEN_CLEAR_MODEL_CACHE",
+        });
+        return { ok: true, snapshot };
       }
       case "DOMVOX_GET_STATE": {
         const snapshot = await syncStateFromOffscreenIfAlive();

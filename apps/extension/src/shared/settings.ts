@@ -4,6 +4,7 @@ import {
   getDefaultVoiceForEngine,
   type TtsEngineId,
 } from "../../../workbench/src/tts/adapter.ts";
+import { AUTO_LANGUAGE_CODE } from "./languageDetect.ts";
 import type { ExtensionSettings, ThemePreference } from "./protocol.ts";
 
 export const SETTINGS_STORAGE_KEY = "domvox.ext.settings.v1";
@@ -42,13 +43,15 @@ export function createDefaultSettings(): ExtensionSettings {
     readingMode: "detailed",
     ttsEngineId: DEFAULT_TTS_ENGINE_ID,
     voice: getDefaultVoiceForEngine(DEFAULT_TTS_ENGINE_ID, "en"),
-    language: "en",
+    language: AUTO_LANGUAGE_CODE,
+    languageUserSelected: false,
     steps: 5,
     speed: 1,
     pauseMs: 260,
     useStudentOnnx: true,
     studentModelId: DEFAULT_STUDENT_MODEL_ID,
     theme: "system",
+    onboardingCompleted: false,
   };
 }
 
@@ -61,16 +64,22 @@ export function normalizeSettings(raw: unknown): ExtensionSettings {
   if (!raw || typeof raw !== "object") return defaults;
   const rec = raw as Record<string, unknown>;
   const ttsEngineId = normalizeEngineId(rec.ttsEngineId);
+  const languageUserSelected = rec.languageUserSelected === true;
+  const rawLang =
+    typeof rec.language === "string" && rec.language.trim() ? rec.language.trim() : "";
+  // Upgrade legacy profiles saved with the old default "en" to auto-detect unless explicitly picked.
   const language =
-    typeof rec.language === "string" && rec.language.trim() ? rec.language.trim() : "en";
+    !rawLang || (!languageUserSelected && rawLang === "en") ? AUTO_LANGUAGE_CODE : rawLang;
+  const voiceLang = language === AUTO_LANGUAGE_CODE ? "en" : language;
   return {
     readingMode: rec.readingMode === "summary" ? "summary" : "detailed",
     ttsEngineId,
     voice:
       typeof rec.voice === "string" && rec.voice.trim()
         ? rec.voice.trim()
-        : getDefaultVoiceForEngine(ttsEngineId, language),
+        : getDefaultVoiceForEngine(ttsEngineId, voiceLang),
     language,
+    languageUserSelected,
     steps:
       typeof rec.steps === "number" && Number.isFinite(rec.steps)
         ? Math.max(2, Math.min(10, Math.round(rec.steps)))
@@ -89,6 +98,8 @@ export function normalizeSettings(raw: unknown): ExtensionSettings {
         ? rec.studentModelId.trim()
         : DEFAULT_STUDENT_MODEL_ID,
     theme: normalizeThemePreference(rec.theme),
+    onboardingCompleted:
+      typeof rec.onboardingCompleted === "boolean" ? rec.onboardingCompleted : false,
   };
 }
 

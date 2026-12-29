@@ -113,6 +113,8 @@ body {
 }
 
 .p-status.is-loading {
+  min-width: 118px;
+  justify-content: center;
   color: var(--accent-text);
   background: var(--accent-soft);
   border-color: color-mix(in oklab, var(--accent) 28%, transparent);
@@ -130,6 +132,213 @@ body {
 
 .p-status.is-error .p-status-dot {
   background: var(--error);
+}
+
+/* Hide main player chrome during first-run setup so Chrome's 600px popup never scrolls */
+.popup.is-onboarding .p-banner,
+.popup.is-onboarding .p-tabstrip,
+.popup.is-onboarding .p-actions,
+.popup.is-onboarding .p-now,
+.popup.is-onboarding .p-controls,
+.popup.is-onboarding .p-details {
+  display: none;
+}
+
+/* Inline first-run onboarding card */
+.p-onboarding {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  padding: 12px;
+  border-radius: var(--r-card);
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  box-shadow: var(--shadow-popup);
+}
+
+.p-ob-head {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.p-ob-head h2 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+
+.p-ob-head p {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+
+.p-ob-items {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding-top: 9px;
+  border-top: 1px solid var(--line);
+}
+
+.p-ob-item {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.p-ob-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+}
+
+.p-ob-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.p-ob-status {
+  min-width: 112px;
+  text-align: right;
+  flex: 0 0 auto;
+  font-size: 11px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.p-ob-status.is-ready {
+  color: var(--accent-text);
+}
+
+.p-ob-status.is-error {
+  color: var(--error);
+}
+
+.p-ob-sub {
+  font-size: 11px;
+  color: var(--muted);
+  line-height: 1.3;
+}
+
+.p-ob-track {
+  width: 100%;
+  height: 4px;
+  margin-top: 3px;
+  border-radius: 999px;
+  background: var(--fill);
+  overflow: hidden;
+}
+
+.p-ob-fill {
+  height: 100%;
+  width: 0%;
+  border-radius: 999px;
+  background: var(--accent);
+  transition: width 600ms var(--ease);
+}
+
+.p-ob-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.p-ob-secondary-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.p-ob-skip {
+  font-size: 11.5px;
+  color: var(--muted);
+  text-decoration-color: var(--line-strong);
+}
+
+.p-ob-ready {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 9px;
+  border-top: 1px solid var(--line);
+}
+
+.p-btn.is-primary:disabled {
+  opacity: 1;
+  background: var(--fill);
+  border-color: var(--line-strong);
+  color: var(--muted);
+}
+
+.p-btn.is-primary-sm {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--bg);
+}
+
+.p-btn.is-primary-sm:hover:not(:disabled) {
+  background: color-mix(in oklab, var(--ink) 88%, var(--bg));
+  border-color: color-mix(in oklab, var(--ink) 88%, var(--bg));
+}
+
+.p-model-section {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding-top: 4px;
+  border-top: 1px solid var(--line);
+}
+
+.p-mono-input {
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+
+.p-field-hint {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.p-cache-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.p-cache-status {
+  font-size: 11px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.p-cache-actions {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex: none;
+}
+
+.p-drawer-footer {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: 2px;
 }
 
 /* Banners & active tab strip */

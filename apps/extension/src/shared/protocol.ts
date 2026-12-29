@@ -28,12 +28,14 @@ export interface ExtensionSettings {
   ttsEngineId: TtsEngineId;
   voice: string;
   language: string;
+  languageUserSelected?: boolean;
   steps: number;
   speed: number;
   pauseMs: number;
   useStudentOnnx: boolean;
   studentModelId: string;
   theme: ThemePreference;
+  onboardingCompleted: boolean;
 }
 
 export interface ExtractionStats {
@@ -50,6 +52,8 @@ export interface ExtractedDocument {
   baselineSpokenBySegId: Record<string, string>;
   startIndex: number;
   pdfUrl?: string;
+  pageLang?: string | null;
+  detectedLanguage?: string | null;
   stats: ExtractionStats;
 }
 
@@ -72,8 +76,12 @@ export interface PlaybackSnapshot {
   activeRawStudentText: string | null;
   ttsState: EngineLoadState;
   ttsDetail: string;
+  ttsProgress: number | null;
   studentState: StudentLoadState;
   studentDetail: string;
+  studentProgress: number | null;
+  activeLanguage: string | null;
+  activeVoice: string | null;
   errorMessage: string | null;
   theme: ThemePreference;
 }
@@ -116,7 +124,9 @@ export type BackgroundRequest =
   | { type: "DOMVOX_FOCUS_READING_TAB" }
   | { type: "DOMVOX_SET_MODE"; readingMode: ReadingMode }
   | { type: "DOMVOX_UPDATE_SETTINGS"; settings: ExtensionSettings }
+  | { type: "DOMVOX_LOAD_TTS" }
   | { type: "DOMVOX_LOAD_STUDENT"; modelId: string }
+  | { type: "DOMVOX_CLEAR_MODEL_CACHE" }
   | { type: "DOMVOX_GET_STATE" }
   | { type: "DOMVOX_OPEN_READER"; pdfUrl?: string }
   | { type: "DOMVOX_CHECK_TAB"; tabId?: number }
@@ -134,7 +144,9 @@ export type OffscreenCommand =
   | { target: "offscreen"; type: "OFFSCREEN_OVERRIDE_STUDENT" }
   | { target: "offscreen"; type: "OFFSCREEN_RETRY_STUDENT" }
   | { target: "offscreen"; type: "OFFSCREEN_UPDATE_SETTINGS"; settings: ExtensionSettings }
+  | { target: "offscreen"; type: "OFFSCREEN_LOAD_TTS"; settings: ExtensionSettings }
   | { target: "offscreen"; type: "OFFSCREEN_LOAD_STUDENT"; modelId: string; settings: ExtensionSettings }
+  | { target: "offscreen"; type: "OFFSCREEN_CLEAR_MODEL_CACHE" }
   | { target: "offscreen"; type: "OFFSCREEN_GET_STATE" };
 
 export interface TabInspectionInfo {
@@ -169,8 +181,12 @@ export function createIdleSnapshot(
     activeRawStudentText: null,
     ttsState: "unloaded",
     ttsDetail: "TTS Idle",
+    ttsProgress: null,
     studentState: "unloaded",
     studentDetail: "Student ONNX Idle",
+    studentProgress: null,
+    activeLanguage: null,
+    activeVoice: null,
     errorMessage: null,
     theme,
   };

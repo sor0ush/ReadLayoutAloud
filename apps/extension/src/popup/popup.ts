@@ -9,6 +9,20 @@ import {
   getDefaultVoiceForEngine,
   type TtsEngineId,
 } from "../../../workbench/src/tts/adapter.ts";
+import {
+  AUTO_LANGUAGE_CODE,
+  resolveSessionVoiceAndLanguage,
+} from "../shared/languageDetect.ts";
+import {
+  inspectLocalModelCache,
+  type LocalModelCacheStatus,
+} from "../shared/modelCache.ts";
+import {
+  CUSTOM_MODEL_PRESET_ID,
+  STUDENT_MODEL_PRESETS,
+  findStudentModelPresetByRepoId,
+  getStudentModelPresetById,
+} from "../shared/models.ts";
 import type {
   BackgroundRequest,
   ExtensionSettings,
@@ -27,6 +41,7 @@ import {
 } from "../shared/settings.ts";
 import { applyThemeToDocument } from "../shared/theme.ts";
 import { summarizeStatusPill } from "./pillText.ts";
+import { createOnboardingSampleDocument } from "./sampleDoc.ts";
 
 const SOURCE_LABELS: Record<PlaybackSnapshot["activeRewriteSource"], string> = {
   student_onnx: "AI Rewrite",
@@ -49,8 +64,22 @@ const KIND_LABELS: Record<string, string> = {
 const PLAY_ICON_SVG = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 4 12 8-12 8V4Z" /></svg>`;
 const PAUSE_ICON_SVG = `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1" /><rect x="14" y="5" width="4" height="14" rx="1" /></svg>`;
 
+const popupRoot = document.querySelector(".popup") as HTMLElement;
 const pillStatus = document.getElementById("pill-status") as HTMLSpanElement;
 const pillStatusText = document.getElementById("pill-status-text") as HTMLSpanElement;
+const onboardingCard = document.getElementById("onboarding-card") as HTMLElement;
+const obTtsStatus = document.getElementById("ob-tts-status") as HTMLSpanElement;
+const obTtsBar = document.getElementById("ob-tts-bar") as HTMLDivElement;
+const obStudentStatus = document.getElementById("ob-student-status") as HTMLSpanElement;
+const obStudentBar = document.getElementById("ob-student-bar") as HTMLDivElement;
+const obError = document.getElementById("ob-error") as HTMLParagraphElement;
+const btnObDownloadAll = document.getElementById("btn-ob-download-all") as HTMLButtonElement;
+const btnObDownloadTts = document.getElementById("btn-ob-download-tts") as HTMLButtonElement;
+const btnObSkip = document.getElementById("btn-ob-skip") as HTMLButtonElement;
+const obReadyRow = document.getElementById("ob-ready-row") as HTMLDivElement;
+const btnObTest = document.getElementById("btn-ob-test") as HTMLButtonElement;
+const btnObDone = document.getElementById("btn-ob-done") as HTMLButtonElement;
+
 const pdfBanner = document.getElementById("pdf-banner") as HTMLElement;
 const btnOpenPdf = document.getElementById("btn-open-pdf") as HTMLButtonElement;
 const readingTabBar = document.getElementById("reading-tab-bar") as HTMLElement;
@@ -74,6 +103,7 @@ const btnRetryStudent = document.getElementById("btn-retry-student") as HTMLButt
 const npError = document.getElementById("np-error") as HTMLParagraphElement;
 const segMode = document.getElementById("seg-mode") as HTMLDivElement;
 const selEngine = document.getElementById("sel-engine") as HTMLSelectElement;
+const lblVoice = document.getElementById("lbl-voice") as HTMLSpanElement;
 const selVoice = document.getElementById("sel-voice") as HTMLSelectElement;
 const selLanguage = document.getElementById("sel-language") as HTMLSelectElement;
 const inpPause = document.getElementById("inp-pause") as HTMLInputElement;
@@ -81,20 +111,54 @@ const selTheme = document.getElementById("sel-theme") as HTMLSelectElement;
 const rngSpeed = document.getElementById("rng-speed") as HTMLInputElement;
 const inpSpeed = document.getElementById("inp-speed") as HTMLInputElement;
 const chkStudent = document.getElementById("chk-student") as HTMLInputElement;
+const selStudentPreset = document.getElementById("sel-student-preset") as HTMLSelectElement;
+const customModelWrap = document.getElementById("custom-model-wrap") as HTMLDivElement;
 const inpStudentModel = document.getElementById("inp-student-model") as HTMLInputElement;
+const cacheStatusEl = document.getElementById("cache-status") as HTMLSpanElement;
 const btnLoadStudent = document.getElementById("btn-load-student") as HTMLButtonElement;
+const btnClearCache = document.getElementById("btn-clear-cache") as HTMLButtonElement;
+const btnShowOnboarding = document.getElementById("btn-show-onboarding") as HTMLButtonElement;
 const btnReader = document.getElementById("btn-reader") as HTMLButtonElement;
 
 let currentSettings: ExtensionSettings = createDefaultSettings();
 let currentTab: TabInspectionInfo | null = null;
+let latestSnapshot: PlaybackSnapshot | null = null;
+let cacheStatus: LocalModelCacheStatus = {
+  ttsCached: false,
+  studentCached: false,
+  cachedStudentEntries: 0,
+};
 
 function sendBg(msg: BackgroundRequest): Promise<Record<string, unknown>> {
   return chrome.runtime.sendMessage(msg) as Promise<Record<string, unknown>>;
 }
 
+function populateStudentPresetOptions(modelId: string): void {
+  selStudentPreset.innerHTML = "";
+  for (const preset of STUDENT_MODEL_PRESETS) {
+    const opt = document.createElement("option");
+    opt.value = preset.id;
+    opt.textContent = preset.label;
+    selStudentPreset.appendChild(opt);
+  }
+  const customOpt = document.createElement("option");
+  customOpt.value = CUSTOM_MODEL_PRESET_ID;
+  customOpt.textContent = "Custom Hugging Face model…";
+  selStudentPreset.appendChild(customOpt);
+
+  const matched = findStudentModelPresetByRepoId(modelId);
+  selStudentPreset.value = matched ? matched.id : CUSTOM_MODEL_PRESET_ID;
+  customModelWrap.classList.toggle("hidden", Boolean(matched));
+}
+
 function populateEngineOptions(engineId: TtsEngineId, voice: string, language: string): void {
   selVoice.innerHTML = "";
   selLanguage.innerHTML = "";
+
+  const autoOpt = document.createElement("option");
+  autoOpt.value = AUTO_LANGUAGE_CODE;
+  autoOpt.textContent = "Auto (detect page)";
+  selLanguage.appendChild(autoOpt);
 
   if (engineId === NEUTTS_ENGINE_ID) {
     for (const preset of NEUTTS_VOICE_PRESETS) {
@@ -126,7 +190,7 @@ function populateEngineOptions(engineId: TtsEngineId, voice: string, language: s
 
   const validVoice = Array.from(selVoice.options).some((o) => o.value === voice)
     ? voice
-    : getDefaultVoiceForEngine(engineId, language);
+    : getDefaultVoiceForEngine(engineId, language === AUTO_LANGUAGE_CODE ? "en" : language);
   const validLang = Array.from(selLanguage.options).some((o) => o.value === language)
     ? language
     : "en";
@@ -151,6 +215,101 @@ function syncSpeedUi(speed: number): void {
   rngSpeed.style.setProperty("--pct", `${pct}%`);
 }
 
+function renderCacheStatus(): void {
+  if (cacheStatus.studentCached) {
+    cacheStatusEl.textContent = "Layout AI cached locally";
+    btnClearCache.disabled = false;
+  } else {
+    const preset = findStudentModelPresetByRepoId(currentSettings.studentModelId);
+    cacheStatusEl.textContent = preset
+      ? `Not cached (~${preset.approxSizeMb} MB)`
+      : "Custom model not cached";
+    btnClearCache.disabled = true;
+  }
+}
+
+function renderOnboardingState(snapshot: PlaybackSnapshot | null): void {
+  const ttsState = snapshot?.ttsState ?? "unloaded";
+  const studentState = snapshot?.studentState ?? "unloaded";
+  const ttsReady = ttsState === "ready" || cacheStatus.ttsCached;
+  const studentReady = studentState === "ready" || cacheStatus.studentCached;
+  const ttsPct = ttsReady ? 100 : (snapshot?.ttsProgress ?? (ttsState === "loading" ? 8 : 0));
+  const studentPct = studentReady
+    ? 100
+    : (snapshot?.studentProgress ?? (studentState === "loading" ? 8 : 0));
+
+  obTtsBar.style.width = `${ttsPct}%`;
+  obStudentBar.style.width = `${studentPct}%`;
+
+  obTtsStatus.classList.remove("is-ready", "is-error");
+  if (ttsState === "error") {
+    obTtsStatus.textContent = "Error";
+    obTtsStatus.classList.add("is-error");
+  } else if (ttsState === "loading") {
+    obTtsStatus.textContent = snapshot?.ttsProgress !== null && snapshot?.ttsProgress !== undefined
+      ? `Downloading ${snapshot.ttsProgress}%`
+      : "Initializing…";
+  } else if (ttsReady) {
+    obTtsStatus.textContent = ttsState === "ready" ? "Ready" : "Cached";
+    obTtsStatus.classList.add("is-ready");
+  } else {
+    obTtsStatus.textContent = "~85 MB";
+  }
+
+  obStudentStatus.classList.remove("is-ready", "is-error");
+  if (studentState === "error") {
+    obStudentStatus.textContent = "Error";
+    obStudentStatus.classList.add("is-error");
+  } else if (studentState === "loading") {
+    obStudentStatus.textContent =
+      snapshot?.studentProgress !== null && snapshot?.studentProgress !== undefined
+        ? `Downloading ${snapshot.studentProgress}%`
+        : "Initializing…";
+  } else if (studentReady) {
+    obStudentStatus.textContent = studentState === "ready" ? "Ready" : "Cached";
+    obStudentStatus.classList.add("is-ready");
+  } else {
+    const preset = findStudentModelPresetByRepoId(currentSettings.studentModelId);
+    obStudentStatus.textContent = preset ? `~${preset.approxSizeMb} MB` : "Custom";
+  }
+
+  const anyLoading = ttsState === "loading" || studentState === "loading";
+  btnObDownloadAll.disabled = anyLoading || (ttsReady && studentReady);
+  btnObDownloadTts.disabled = anyLoading || ttsReady;
+  if (ttsReady && studentReady) {
+    btnObDownloadAll.textContent = "Voice & Layout AI ready";
+  } else if (anyLoading) {
+    btnObDownloadAll.textContent = "Downloading locally…";
+  } else {
+    btnObDownloadAll.textContent = "Download Voice & Layout AI (~750 MB)";
+  }
+
+  obReadyRow.classList.toggle("hidden", !ttsReady);
+
+  const errMsg =
+    ttsState === "error"
+      ? snapshot?.ttsDetail
+      : studentState === "error"
+        ? snapshot?.studentDetail
+        : null;
+  if (errMsg) {
+    obError.textContent = errMsg;
+    obError.classList.remove("hidden");
+  } else {
+    obError.textContent = "";
+    obError.classList.add("hidden");
+  }
+}
+
+async function refreshCacheStatus(): Promise<void> {
+  cacheStatus = await inspectLocalModelCache(
+    currentSettings.ttsEngineId,
+    currentSettings.studentModelId,
+  );
+  renderCacheStatus();
+  renderOnboardingState(latestSnapshot);
+}
+
 function syncSettingsUi(settings: ExtensionSettings): void {
   applyThemeToDocument(settings.theme);
   syncModeUi(settings.readingMode);
@@ -161,6 +320,8 @@ function syncSettingsUi(settings: ExtensionSettings): void {
   syncSpeedUi(settings.speed);
   chkStudent.checked = settings.useStudentOnnx;
   inpStudentModel.value = settings.studentModelId;
+  populateStudentPresetOptions(settings.studentModelId);
+  renderCacheStatus();
 }
 
 function formatHost(url: string): string {
@@ -172,6 +333,10 @@ function formatHost(url: string): string {
 }
 
 function renderSnapshot(snapshot: PlaybackSnapshot): void {
+  const prevTtsState = latestSnapshot?.ttsState;
+  const prevStudentState = latestSnapshot?.studentState;
+  latestSnapshot = snapshot;
+
   const status = summarizeStatusPill(
     snapshot.ttsState,
     snapshot.ttsDetail,
@@ -186,9 +351,17 @@ function renderSnapshot(snapshot: PlaybackSnapshot): void {
   syncModeUi(snapshot.readingMode);
 
   const hasSession = snapshot.totalSegments > 0;
+  lblVoice.textContent =
+    hasSession && currentSettings.language === AUTO_LANGUAGE_CODE && snapshot.activeVoice
+      ? `Voice · Auto (${snapshot.activeVoice})`
+      : "Voice";
   if (hasSession) {
     const num = snapshot.activeIndex >= 0 ? snapshot.activeIndex + 1 : 0;
     const kindLabel = snapshot.activeKind ? (KIND_LABELS[snapshot.activeKind] ?? snapshot.activeKind) : "";
+    const langSuffix =
+      currentSettings.language === AUTO_LANGUAGE_CODE && snapshot.activeLanguage
+        ? ` · ${snapshot.activeLanguage.toUpperCase()}`
+        : "";
     const stateSuffix =
       snapshot.playbackState === "loading"
         ? " · Loading…"
@@ -196,8 +369,8 @@ function renderSnapshot(snapshot: PlaybackSnapshot): void {
           ? " · Paused"
           : "";
     npProgress.textContent = kindLabel
-      ? `${num} / ${snapshot.totalSegments} · ${kindLabel}${stateSuffix}`
-      : `${num} / ${snapshot.totalSegments}${stateSuffix}`;
+      ? `${num} / ${snapshot.totalSegments} · ${kindLabel}${langSuffix}${stateSuffix}`
+      : `${num} / ${snapshot.totalSegments}${langSuffix}${stateSuffix}`;
 
     const host = formatHost(snapshot.tabUrl);
     const titleLabel = snapshot.title || host || "Active page";
@@ -297,6 +470,16 @@ function renderSnapshot(snapshot: PlaybackSnapshot): void {
     npError.textContent = "";
     npError.classList.add("hidden");
   }
+
+  renderOnboardingState(snapshot);
+
+  if (
+    (snapshot.ttsState === "ready" && prevTtsState !== "ready") ||
+    (snapshot.studentState === "ready" && prevStudentState !== "ready") ||
+    (snapshot.studentState === "unloaded" && prevStudentState !== "unloaded")
+  ) {
+    void refreshCacheStatus();
+  }
 }
 
 async function persistSettingsPatch(patch: Partial<ExtensionSettings>): Promise<void> {
@@ -310,14 +493,25 @@ async function persistSettingsPatch(patch: Partial<ExtensionSettings>): Promise<
   }
 }
 
+async function finishOnboarding(): Promise<void> {
+  onboardingCard.classList.add("hidden");
+  popupRoot.classList.remove("is-onboarding");
+  if (!currentSettings.onboardingCompleted) {
+    await persistSettingsPatch({ onboardingCompleted: true });
+  }
+}
+
 async function init(): Promise<void> {
   currentSettings = await loadSettings();
   syncSettingsUi(currentSettings);
 
-  const [stateRes, tabRes] = await Promise.all([
+  const [stateRes, tabRes, detectedCache] = await Promise.all([
     sendBg({ type: "DOMVOX_GET_STATE" }),
     sendBg({ type: "DOMVOX_CHECK_TAB" }),
+    inspectLocalModelCache(currentSettings.ttsEngineId, currentSettings.studentModelId),
   ]);
+  cacheStatus = detectedCache;
+  renderCacheStatus();
 
   if (tabRes.tabInfo) {
     currentTab = tabRes.tabInfo as TabInspectionInfo;
@@ -333,7 +527,62 @@ async function init(): Promise<void> {
   }
   if (stateRes.snapshot) {
     renderSnapshot(stateRes.snapshot as PlaybackSnapshot);
+  } else {
+    renderOnboardingState(null);
   }
+
+  const bothReady =
+    (cacheStatus.ttsCached || latestSnapshot?.ttsState === "ready") &&
+    (cacheStatus.studentCached || latestSnapshot?.studentState === "ready");
+  if (!currentSettings.onboardingCompleted) {
+    if (bothReady) {
+      await finishOnboarding();
+    } else {
+      onboardingCard.classList.remove("hidden");
+      popupRoot.classList.add("is-onboarding");
+    }
+  }
+
+  btnObDownloadAll.addEventListener("click", () => {
+    obError.classList.add("hidden");
+    const modelId = inpStudentModel.value.trim() || currentSettings.studentModelId;
+    btnObDownloadAll.disabled = true;
+    btnObDownloadTts.disabled = true;
+    void Promise.allSettled([
+      sendBg({ type: "DOMVOX_LOAD_TTS" }),
+      sendBg({ type: "DOMVOX_LOAD_STUDENT", modelId }),
+    ]).then(() => {
+      void refreshCacheStatus();
+    });
+  });
+
+  btnObDownloadTts.addEventListener("click", () => {
+    obError.classList.add("hidden");
+    btnObDownloadTts.disabled = true;
+    void sendBg({ type: "DOMVOX_LOAD_TTS" }).finally(() => {
+      void refreshCacheStatus();
+    });
+  });
+
+  btnObSkip.addEventListener("click", () => {
+    void finishOnboarding();
+  });
+
+  btnObDone.addEventListener("click", () => {
+    void finishOnboarding();
+  });
+
+  btnObTest.addEventListener("click", async () => {
+    const sampleDoc = createOnboardingSampleDocument(currentSettings.readingMode);
+    const res = await sendBg({ type: "DOMVOX_START_DOC", doc: sampleDoc, tabId: null });
+    if (res.snapshot) renderSnapshot(res.snapshot as PlaybackSnapshot);
+  });
+
+  btnShowOnboarding.addEventListener("click", () => {
+    onboardingCard.classList.remove("hidden");
+    popupRoot.classList.add("is-onboarding");
+    void refreshCacheStatus();
+  });
 
   btnGotoTab.addEventListener("click", () => {
     void sendBg({ type: "DOMVOX_FOCUS_READING_TAB" });
@@ -414,12 +663,13 @@ async function init(): Promise<void> {
     const nextEngine: TtsEngineId =
       selEngine.value === "supertonic-3-onnx" ? "supertonic-3-onnx" : "neutts-mini-1-wasm";
     const nextVoice = getDefaultVoiceForEngine(nextEngine, "en");
-    populateEngineOptions(nextEngine, nextVoice, "en");
+    const nextLang = currentSettings.language === AUTO_LANGUAGE_CODE ? AUTO_LANGUAGE_CODE : "en";
+    populateEngineOptions(nextEngine, nextVoice, nextLang);
     void persistSettingsPatch({
       ttsEngineId: nextEngine,
       voice: nextVoice,
-      language: "en",
-    });
+      language: nextLang,
+    }).then(() => refreshCacheStatus());
   });
 
   selVoice.addEventListener("change", () => {
@@ -427,7 +677,25 @@ async function init(): Promise<void> {
   });
 
   selLanguage.addEventListener("change", () => {
-    void persistSettingsPatch({ language: selLanguage.value });
+    const nextLang = selLanguage.value;
+    if (nextLang !== AUTO_LANGUAGE_CODE) {
+      const resolved = resolveSessionVoiceAndLanguage(
+        nextLang,
+        currentSettings.ttsEngineId,
+        currentSettings.voice,
+      );
+      selVoice.value = resolved.voice;
+      void persistSettingsPatch({
+        language: nextLang,
+        voice: resolved.voice,
+        languageUserSelected: true,
+      });
+      return;
+    }
+    void persistSettingsPatch({
+      language: AUTO_LANGUAGE_CODE,
+      languageUserSelected: true,
+    });
   });
 
   inpPause.addEventListener("change", () => {
@@ -462,6 +730,27 @@ async function init(): Promise<void> {
     void persistSettingsPatch({ useStudentOnnx: chkStudent.checked });
   });
 
+  selStudentPreset.addEventListener("change", () => {
+    const selectedId = selStudentPreset.value;
+    if (selectedId === CUSTOM_MODEL_PRESET_ID) {
+      customModelWrap.classList.remove("hidden");
+      inpStudentModel.focus();
+      void refreshCacheStatus();
+      return;
+    }
+    const preset = getStudentModelPresetById(selectedId);
+    if (!preset) return;
+    customModelWrap.classList.add("hidden");
+    inpStudentModel.value = preset.repoId;
+    void persistSettingsPatch({ studentModelId: preset.repoId }).then(() => refreshCacheStatus());
+  });
+
+  inpStudentModel.addEventListener("change", () => {
+    const customId = inpStudentModel.value.trim();
+    if (!customId) return;
+    void persistSettingsPatch({ studentModelId: customId }).then(() => refreshCacheStatus());
+  });
+
   btnLoadStudent.addEventListener("click", async () => {
     const modelId = inpStudentModel.value.trim();
     if (!modelId) return;
@@ -478,6 +767,17 @@ async function init(): Promise<void> {
       }
     } finally {
       btnLoadStudent.disabled = false;
+      void refreshCacheStatus();
+    }
+  });
+
+  btnClearCache.addEventListener("click", async () => {
+    btnClearCache.disabled = true;
+    try {
+      const res = await sendBg({ type: "DOMVOX_CLEAR_MODEL_CACHE" });
+      if (res.snapshot) renderSnapshot(res.snapshot as PlaybackSnapshot);
+    } finally {
+      await refreshCacheStatus();
     }
   });
 

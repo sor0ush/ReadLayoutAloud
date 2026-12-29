@@ -7,6 +7,7 @@ import type {
   ExtractedDocument,
   PlaybackSnapshot,
 } from "../shared/protocol.ts";
+import { extractPageLanguageHint } from "../shared/languageDetect.ts";
 import {
   clearDomvoxHighlightAttrs,
   findSegmentIndexForElement,
@@ -169,6 +170,7 @@ if (!window.__domvoxContentLoaded) {
     const url = window.location.href;
     const docId = makeDocId(url);
     const title = document.title || url;
+    const pageLang = extractPageLanguageHint(document);
 
     // 1. Check PDF context first (native PDF viewer or web PDF.js viewer).
     const pdfInfo = detectPdfContext(document, url, docId, readingMode);
@@ -200,6 +202,7 @@ if (!window.__domvoxContentLoaded) {
           segments: selResult.segments,
           baselineSpokenBySegId: selResult.baselineSpokenBySegId,
           startIndex: 0,
+          pageLang,
           stats: {
             filteredNoiseNodes: 0,
             structuredBlocks: selResult.structuredBlocks,
@@ -222,6 +225,7 @@ if (!window.__domvoxContentLoaded) {
             segments: single.segments,
             baselineSpokenBySegId: single.baselineSpokenBySegId,
             startIndex: 0,
+            pageLang,
             stats: {
               filteredNoiseNodes: 0,
               structuredBlocks: single.structuredBlocks,
@@ -241,6 +245,7 @@ if (!window.__domvoxContentLoaded) {
         segments: pdfInfo.segments,
         baselineSpokenBySegId: pdfInfo.baselineSpokenBySegId,
         startIndex: 0,
+        pageLang,
         stats: { filteredNoiseNodes: 0, structuredBlocks: 0 },
       };
     }
@@ -259,6 +264,7 @@ if (!window.__domvoxContentLoaded) {
           segments: parsed.segments,
           baselineSpokenBySegId: parsed.baselineSpokenBySegId,
           startIndex: 0,
+          pageLang,
           stats: {
             filteredNoiseNodes: 0,
             structuredBlocks: parsed.structuredBlocks,
@@ -285,6 +291,7 @@ if (!window.__domvoxContentLoaded) {
       segments: walked.segments,
       baselineSpokenBySegId: walked.baselineSpokenBySegId,
       startIndex,
+      pageLang,
       stats: {
         filteredNoiseNodes: walked.filteredNoiseNodes,
         structuredBlocks: walked.structuredBlocks,

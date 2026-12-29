@@ -6,6 +6,13 @@ import {
   type StudentLoadState,
 } from "../../../workbench/src/llm/studentManager.ts";
 import { TtsManager, type EngineLoadState } from "../../../workbench/src/tts/ttsManager.ts";
+import { DownloadProgressTracker, PROGRESS_THROTTLE_MS } from "../shared/downloadProgress.ts";
+import {
+  AUTO_LANGUAGE_CODE,
+  isEnglishLanguageCode,
+  resolveSessionVoiceAndLanguage,
+} from "../shared/languageDetect.ts";
+import { clearStudentModelCache } from "../shared/modelCache.ts";
 import {
   createIdleSnapshot,
   type ExtractedDocument,
@@ -34,9 +41,17 @@ let errorMessage: string | null = null;
 
 let ttsState: EngineLoadState = "unloaded";
 let ttsDetail = "TTS Idle";
+let ttsProgress: number | null = null;
 let studentState: StudentLoadState = "unloaded";
 let studentDetail = "Student ONNX Idle";
+let studentProgress: number | null = null;
 let studentUnavailableReason: string | null = null;
+
+let activeLanguage: string | null = null;
+let sessionLanguage: string = settings.language === AUTO_LANGUAGE_CODE ? "en" : settings.language;
+let sessionVoice: string = settings.voice;
+let loadingTtsPromise: Promise<void> | null = null;
+let loadingStudentPromise: Promise<void> | null = null;
 
 let idleUnloadTimer: ReturnType<typeof globalThis.setTimeout> | null = null;
 
@@ -91,8 +106,12 @@ function buildSnapshot(): PlaybackSnapshot {
     activeRawStudentText,
     ttsState,
     ttsDetail,
+    ttsProgress,
     studentState,
     studentDetail,
+    studentProgress,
+    activeLanguage,
+    activeVoice: currentDoc ? sessionVoice : null,
     errorMessage,
     theme: settings.theme,
   };
@@ -124,20 +143,113 @@ function segLabelForMedia(snapshot: PlaybackSnapshot): string {
   return `Segment ${Math.max(1, snapshot.activeIndex + 1)} / ${snapshot.totalSegments} (${snapshot.activeKind ?? "text"})`;
 }
 
+function resolveActiveSessionSpeechConfig(doc: ExtractedDocument | null = currentDoc): void {
+  const sourceLang =
+    settings.language === AUTO_LANGUAGE_CODE
+      ? (doc?.detectedLanguage ?? doc?.pageLang ?? "en")
+      : settings.language;
+  const resolved = resolveSessionVoiceAndLanguage(sourceLang, settings.ttsEngineId, settings.voice);
+  sessionLanguage = resolved.language;
+  sessionVoice = resolved.voice;
+  activeLanguage = resolved.language;
+}
+
+function ensureTtsLoaded(): Promise<void> {
+  if (ttsManager.getEngineState() === "ready") {
+    ttsProgress = 100;
+    return Promise.resolve();
+  }
+  if (!loadingTtsPromise) {
+    loadingTtsPromise = ttsManager
+      .init()
+      .catch((err) => {
+        ttsProgress = null;
+        throw err;
+      })
+      .finally(() => {
+        loadingTtsPromise = null;
+      });
+  }
+  return loadingTtsPromise;
+}
+
+function ensureStudentLoaded(modelId: string): Promise<void> {
+  const cleaned = modelId.trim();
+  studentManager.setModelId(cleaned);
+  if (studentManager.getState() === "ready") {
+    studentProgress = 100;
+    return Promise.resolve();
+  }
+  if (!loadingStudentPromise) {
+    loadingStudentPromise = studentManager
+      .init(cleaned)
+      .catch((err) => {
+        studentProgress = null;
+        throw err;
+      })
+      .finally(() => {
+        loadingStudentPromise = null;
+      });
+  }
+  return loadingStudentPromise;
+}
+
+const ttsProgressTracker = new DownloadProgressTracker(PROGRESS_THROTTLE_MS);
+const studentProgressTracker = new DownloadProgressTracker(PROGRESS_THROTTLE_MS);
+
 const ttsManager = new TtsManager({
+  onProgress: (event) => {
+    const update = ttsProgressTracker.recordProgress(event);
+    if (update.shouldEmit && ttsState === "loading") {
+      ttsProgress = update.percent;
+      ttsDetail = update.percent !== null ? `Loading model ${update.percent}%` : "Initializing voice…";
+      broadcastSnapshot();
+    }
+  },
   onEngineState: (state, detail) => {
+    if (state === "loading") {
+      ttsState = "loading";
+      if (ttsProgressTracker.shouldEmitLoadingState()) {
+        ttsDetail = ttsProgress !== null ? `Loading model ${ttsProgress}%` : detail;
+        broadcastSnapshot();
+      }
+      return;
+    }
+    ttsProgressTracker.reset();
     ttsState = state;
     ttsDetail = detail;
+    ttsProgress = state === "ready" ? 100 : null;
     broadcastSnapshot();
   },
 });
 
 const studentManager = new StudentOnnxManager({
+  onProgress: (event) => {
+    const update = studentProgressTracker.recordProgress(event);
+    if (update.shouldEmit && studentState === "loading") {
+      studentProgress = update.percent;
+      studentDetail =
+        update.percent !== null ? `Loading q4 ${update.percent}%` : "Initializing Layout AI…";
+      broadcastSnapshot();
+    }
+  },
   onModelState: (state, detail) => {
+    if (state === "loading") {
+      studentState = "loading";
+      if (studentProgressTracker.shouldEmitLoadingState()) {
+        studentDetail = studentProgress !== null ? `Loading q4 ${studentProgress}%` : detail;
+        broadcastSnapshot();
+      }
+      return;
+    }
+    studentProgressTracker.reset();
     studentState = state;
     studentDetail = detail;
     if (state === "ready") {
+      studentProgress = 100;
       studentUnavailableReason = null;
+    } else {
+      studentProgress = null;
     }
     broadcastSnapshot();
   },
@@ -151,6 +263,7 @@ function getEffectiveSpokenText(segId: string): string {
 
 function triggerStudentLookahead(index: number): void {
   if (!currentDoc || !settings.useStudentOnnx || studentUnavailableReason) return;
+  if (!isEnglishLanguageCode(sessionLanguage)) return;
   if (studentManager.getState() !== "ready") return;
 
   const lookahead = computeStudentLookaheadIndices(index, currentDoc.segments, 2, 6);
@@ -184,8 +297,8 @@ const player = new PlaybackQueueController(ttsManager, {
     })),
   getSettings: () => ({
     engineId: settings.ttsEngineId,
-    language: settings.language,
-    voice: settings.voice,
+    language: sessionLanguage,
+    voice: sessionVoice,
     steps: settings.steps,
     speed: settings.speed,
     pauseMs: settings.pauseMs,
@@ -196,6 +309,7 @@ const player = new PlaybackQueueController(ttsManager, {
     if (!seg) return false;
     if (
       settings.useStudentOnnx &&
+      isEnglishLanguageCode(sessionLanguage) &&
       !studentUnavailableReason &&
       isStructuredRewriteKind(seg.kind) &&
       !rewrittenBySegId.has(segId) &&
@@ -234,11 +348,16 @@ const player = new PlaybackQueueController(ttsManager, {
       return existing.spoken;
     }
 
-    if (!settings.useStudentOnnx || studentUnavailableReason) {
+    if (!settings.useStudentOnnx || studentUnavailableReason || !isEnglishLanguageCode(sessionLanguage)) {
       activeSpokenText = baseline;
-      activeRewriteSource = studentUnavailableReason ? "fallback_js" : "baseline_js";
+      activeRewriteSource =
+        studentUnavailableReason && isEnglishLanguageCode(sessionLanguage)
+          ? "fallback_js"
+          : "baseline_js";
       activeStudentBackend = null;
-      activeFallbackReason = studentUnavailableReason;
+      activeFallbackReason = isEnglishLanguageCode(sessionLanguage)
+        ? studentUnavailableReason
+        : null;
       activeRawStudentText = null;
       broadcastSnapshot();
       return baseline;
@@ -252,10 +371,7 @@ const player = new PlaybackQueueController(ttsManager, {
     broadcastSnapshot();
 
     try {
-      studentManager.setModelId(settings.studentModelId);
-      if (studentManager.getState() !== "ready") {
-        await studentManager.init(settings.studentModelId);
-      }
+      await ensureStudentLoaded(settings.studentModelId);
       const entry = await studentManager.rewriteSegment(seg, settings.readingMode, baseline, "high");
       const source: RewriteSource = entry.usedFallback ? "fallback_js" : "student_onnx";
       const fallbackReason = entry.usedFallback ? entry.guardrail.reason : null;
@@ -349,6 +465,8 @@ function applySettings(next: ExtensionSettings): void {
   const prevModel = settings.studentModelId;
   const prevMode = settings.readingMode;
   const prevSpeed = settings.speed;
+  const prevSessionLang = sessionLanguage;
+  const prevSessionVoice = sessionVoice;
   settings = next;
   if (next.ttsEngineId !== prevEngine) {
     ttsManager.setEngine(next.ttsEngineId);
@@ -360,7 +478,19 @@ function applySettings(next: ExtensionSettings): void {
   } else if (next.readingMode !== prevMode) {
     rewrittenBySegId.clear();
   }
-  if (next.speed !== prevSpeed) {
+  resolveActiveSessionSpeechConfig(currentDoc);
+  const voiceOrLangChanged =
+    sessionLanguage !== prevSessionLang || sessionVoice !== prevSessionVoice;
+  if (voiceOrLangChanged) {
+    ttsManager.clearCache();
+    if (
+      currentDoc &&
+      activeIndex >= 0 &&
+      (playbackState === "playing" || playbackState === "loading")
+    ) {
+      void player.play(activeIndex);
+    }
+  } else if (next.speed !== prevSpeed) {
     player.applyLivePlaybackRate();
   }
 }
@@ -373,6 +503,7 @@ async function handleCommand(cmd: OffscreenCommand): Promise<PlaybackSnapshot> {
       sessionId = cmd.sessionId;
       tabId = cmd.tabId;
       currentDoc = cmd.doc;
+      resolveActiveSessionSpeechConfig(cmd.doc);
       rewrittenBySegId.clear();
       errorMessage = null;
       ttsManager.setEngine(settings.ttsEngineId);
@@ -381,12 +512,13 @@ async function handleCommand(cmd: OffscreenCommand): Promise<PlaybackSnapshot> {
       }
       if (
         settings.useStudentOnnx &&
+        isEnglishLanguageCode(sessionLanguage) &&
         cmd.doc.stats.structuredBlocks > 0 &&
         !studentUnavailableReason &&
         studentManager.getState() === "unloaded"
       ) {
         // Warm up q4 Student ONNX in the background while early prose segments play.
-        void studentManager.init(settings.studentModelId).catch((err) => {
+        void ensureStudentLoaded(settings.studentModelId).catch((err) => {
           const msg = err instanceof Error ? err.message : String(err);
           studentUnavailableReason = msg;
           studentState = "error";
@@ -421,6 +553,7 @@ async function handleCommand(cmd: OffscreenCommand): Promise<PlaybackSnapshot> {
       activeStudentBackend = null;
       activeFallbackReason = null;
       activeRawStudentText = null;
+      activeLanguage = null;
       errorMessage = null;
       rewrittenBySegId.clear();
       scheduleIdleUnload();
@@ -480,10 +613,7 @@ async function handleCommand(cmd: OffscreenCommand): Promise<PlaybackSnapshot> {
           activeSpokenText = `Rewriting ${seg.kind} with Student ONNX…`;
           broadcastSnapshot();
           try {
-            studentManager.setModelId(settings.studentModelId);
-            if (studentManager.getState() !== "ready") {
-              await studentManager.init(settings.studentModelId);
-            }
+            await ensureStudentLoaded(settings.studentModelId);
             const entry = await studentManager.rewriteSegment(
               seg,
               settings.readingMode,
@@ -528,19 +658,47 @@ async function handleCommand(cmd: OffscreenCommand): Promise<PlaybackSnapshot> {
       broadcastSnapshot();
       return buildSnapshot();
     }
+    case "OFFSCREEN_LOAD_TTS": {
+      applySettings(cmd.settings);
+      ttsManager.setEngine(settings.ttsEngineId);
+      try {
+        await ensureTtsLoaded();
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        ttsState = "error";
+        ttsProgress = null;
+        ttsDetail = msg.slice(0, 180);
+        broadcastSnapshot();
+      }
+      return buildSnapshot();
+    }
     case "OFFSCREEN_LOAD_STUDENT": {
       applySettings(cmd.settings);
       studentUnavailableReason = null;
       try {
-        studentManager.setModelId(cmd.modelId);
-        await studentManager.init(cmd.modelId);
+        await ensureStudentLoaded(cmd.modelId);
       } catch (err) {
         const msg = err instanceof Error ? err.message : String(err);
         studentUnavailableReason = msg;
         studentState = "error";
+        studentProgress = null;
         studentDetail = `Fallback · JS (${msg.slice(0, 180)})`;
         broadcastSnapshot();
       }
+      return buildSnapshot();
+    }
+    case "OFFSCREEN_CLEAR_MODEL_CACHE": {
+      const currentModelId = settings.studentModelId;
+      studentUnavailableReason = null;
+      rewrittenBySegId.clear();
+      studentProgressTracker.reset();
+      studentManager.setModelId("");
+      await clearStudentModelCache();
+      studentManager.setModelId(currentModelId);
+      studentState = "unloaded";
+      studentProgress = null;
+      studentDetail = "Student ONNX Idle";
+      broadcastSnapshot();
       return buildSnapshot();
     }
     case "OFFSCREEN_GET_STATE": {

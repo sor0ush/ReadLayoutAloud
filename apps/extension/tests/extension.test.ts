@@ -26,6 +26,22 @@ import {
   normalizeSettings,
   normalizeThemePreference,
 } from "../src/shared/settings.ts";
+import {
+  CUSTOM_MODEL_PRESET_ID,
+  STUDENT_MODEL_PRESETS,
+  findStudentModelPresetByRepoId,
+  getStudentModelPresetById,
+} from "../src/shared/models.ts";
+import {
+  AUTO_LANGUAGE_CODE,
+  detectLanguageLocally,
+  extractPageLanguageHint,
+  extractUrlLanguageHint,
+  isEnglishLanguageCode,
+  resolveSessionVoiceAndLanguage,
+} from "../src/shared/languageDetect.ts";
+import { DownloadProgressTracker, PROGRESS_THROTTLE_MS } from "../src/shared/downloadProgress.ts";
+import { createOnboardingSampleDocument } from "../src/popup/sampleDoc.ts";
 import { compactPillText, summarizeStatusPill } from "../src/popup/pillText.ts";
 
 function makeDoc(html: string, url = "https://example.com/article"): { window: Window; document: Document } {
@@ -682,6 +698,209 @@ describe("Popup download status labels and Option A theme", () => {
     expect(tokensCss).toContain("#f6f1e8");
     expect(tokensCss).toContain("#151412");
     expect(tokensCss).toContain("#0f766e");
+  });
+});
+
+describe("v0.1 roadmap features: model registry, auto language, and onboarding sample", () => {
+  test("model registry exposes SFT default preset and resolves custom repo IDs cleanly", () => {
+    expect(STUDENT_MODEL_PRESETS.length).toBeGreaterThanOrEqual(1);
+    const defaultPreset = STUDENT_MODEL_PRESETS[0];
+    expect(getStudentModelPresetById(defaultPreset.id)?.repoId).toBe(defaultPreset.repoId);
+    expect(findStudentModelPresetByRepoId(defaultPreset.repoId)?.id).toBe(defaultPreset.id);
+    expect(findStudentModelPresetByRepoId("example-org/custom-grpo-q4")).toBeNull();
+    expect(CUSTOM_MODEL_PRESET_ID).toBe("custom");
+  });
+
+  test("settings default to auto language, upgrade legacy unselected en, and keep explicit en", () => {
+    const defaults = createDefaultSettings();
+    expect(defaults.language).toBe(AUTO_LANGUAGE_CODE);
+    expect(defaults.languageUserSelected).toBe(false);
+    expect(defaults.onboardingCompleted).toBe(false);
+    expect(normalizeSettings({ language: "en" }).language).toBe(AUTO_LANGUAGE_CODE);
+    expect(normalizeSettings({ language: "en", languageUserSelected: true }).language).toBe("en");
+    expect(normalizeSettings({ language: AUTO_LANGUAGE_CODE, onboardingCompleted: true })).toMatchObject({
+      language: "auto",
+      onboardingCompleted: true,
+    });
+    expect(normalizeSettings({ onboardingCompleted: "yes" }).onboardingCompleted).toBe(false);
+  });
+
+  test("extracts page language hints from html lang, comma content-language, og:locale, and URL", () => {
+    const { document: doc1 } = makeDoc('<html lang="fr-FR"><body><p>Bonjour</p></body></html>');
+    expect(extractPageLanguageHint(doc1)).toBe("fr");
+
+    const { document: doc2 } = makeDoc(
+      '<html><head><meta http-equiv="content-language" content="en_GB"></head><body></body></html>',
+    );
+    expect(extractPageLanguageHint(doc2)).toBe("en-GB");
+
+    const { document: doc3 } = makeDoc(
+      '<html><head><meta property="og:locale" content="de_DE"></head><body></body></html>',
+    );
+    expect(extractPageLanguageHint(doc3)).toBe("de");
+
+    const { document: doc4 } = makeDoc(
+      '<html><head><meta http-equiv="content-language" content="de, en"></head><body></body></html>',
+    );
+    expect(extractPageLanguageHint(doc4)).toBe("de");
+
+    expect(extractUrlLanguageHint("https://www.dw.com/de/themen/s-9077")).toBe("de");
+    expect(extractUrlLanguageHint("https://www.ansa.it/")).toBe("it");
+    expect(extractUrlLanguageHint("https://example.com/articles/hello")).toBeNull();
+  });
+
+  test("detects language locally via CLD3, metadata priority, URL fallback, and Unicode scripts", async () => {
+    const cldHit = await detectLanguageLocally(
+      "Bonjour le monde, ceci est un article.",
+      "en",
+      async () => ({ isReliable: true, languages: [{ language: "fr", percentage: 96 }] }),
+    );
+    expect(cldHit).toEqual({ language: "fr", source: "cld3", reliable: true });
+
+    const ansaDoc = await detectLanguageLocally(
+      "Ultime notizie Italia cronaca",
+      "it",
+      async () => ({ isReliable: false, languages: [{ language: "en", percentage: 65 }] }),
+      "https://www.ansa.it/",
+    );
+    expect(ansaDoc).toEqual({ language: "it", source: "metadata", reliable: false });
+
+    const dwUrlFallback = await detectLanguageLocally(
+      "Themen",
+      null,
+      async () => ({ isReliable: false, languages: [] }),
+      "https://www.dw.com/de/themen/s-9077",
+    );
+    expect(dwUrlFallback).toEqual({ language: "de", source: "url", reliable: false });
+
+    const metaFallback = await detectLanguageLocally(
+      "OK",
+      "de",
+      async () => ({ isReliable: false, languages: [{ language: "en", percentage: 40 }] }),
+    );
+    expect(metaFallback).toEqual({ language: "de", source: "metadata", reliable: false });
+
+    const scriptKo = await detectLanguageLocally(
+      "안녕하세요 반갑습니다 테스트입니다",
+      null,
+      async () => ({ isReliable: false, languages: [] }),
+    );
+    expect(scriptKo).toEqual({ language: "ko", source: "script", reliable: false });
+
+    const scriptJa = await detectLanguageLocally(
+      "こんにちは、これはテストの文章です。",
+      null,
+      async () => ({ isReliable: false, languages: [] }),
+    );
+    expect(scriptJa).toEqual({ language: "ja", source: "script", reliable: false });
+
+    const scriptAr = await detectLanguageLocally(
+      "مرحبا بكم في اختبار القراءة",
+      null,
+      async () => ({ isReliable: false, languages: [] }),
+    );
+    expect(scriptAr).toEqual({ language: "ar", source: "script", reliable: false });
+
+    expect(isEnglishLanguageCode("en")).toBe(true);
+    expect(isEnglishLanguageCode("en-GB")).toBe(true);
+    expect(isEnglishLanguageCode("fr")).toBe(false);
+  });
+
+  test("maps detected languages to gender-matching engine voices and safe fallbacks", () => {
+    const neuttsIt = resolveSessionVoiceAndLanguage("it", "neutts-mini-1-wasm", "amelia");
+    expect(neuttsIt).toEqual({ language: "it", voice: "giulia", supported: true, note: null });
+
+    const neuttsDeFemale = resolveSessionVoiceAndLanguage("de", "neutts-mini-1-wasm", "amelia");
+    expect(neuttsDeFemale).toEqual({ language: "de", voice: "lena", supported: true, note: null });
+
+    const neuttsDeMale = resolveSessionVoiceAndLanguage("de", "neutts-mini-1-wasm", "oscar");
+    expect(neuttsDeMale).toEqual({ language: "de", voice: "jonas", supported: true, note: null });
+
+    const neuttsFr = resolveSessionVoiceAndLanguage("fr", "neutts-mini-1-wasm", "amelia");
+    expect(neuttsFr.supported).toBe(true);
+    expect(neuttsFr.language).toBe("fr");
+    expect(neuttsFr.voice).toBe("camille");
+    expect(neuttsFr.note).toBeNull();
+
+    const neuttsDe = resolveSessionVoiceAndLanguage("de", "neutts-mini-1-wasm", "jonas");
+    expect(neuttsDe).toMatchObject({ supported: true, language: "de", voice: "jonas" });
+
+    const neuttsJa = resolveSessionVoiceAndLanguage("ja", "neutts-mini-1-wasm", "amelia");
+    expect(neuttsJa.supported).toBe(false);
+    expect(neuttsJa.language).toBe("en");
+    expect(neuttsJa.note).toContain("Supertonic 3");
+
+    const supertonicJa = resolveSessionVoiceAndLanguage("ja", "supertonic-3-onnx", "F1");
+    expect(supertonicJa).toEqual({ language: "ja", voice: "F1", supported: true, note: null });
+
+    const supertonicUnknown = resolveSessionVoiceAndLanguage("sw", "supertonic-3-onnx", "M2");
+    expect(supertonicUnknown.language).toBe("na");
+    expect(supertonicUnknown.supported).toBe(false);
+  });
+
+  test("onboarding sample document includes prose and structured pricing table", () => {
+    const sample = createOnboardingSampleDocument("detailed");
+    expect(sample.segments.map((s) => s.kind)).toEqual(["prose", "table"]);
+    expect(sample.stats.structuredBlocks).toBe(1);
+    expect(sample.segments[1].raw_html).toContain("<table");
+    expect(sample.baselineSpokenBySegId[sample.segments[1].segment_id]).toContain("Starter");
+  });
+
+  test("DownloadProgressTracker throttles chunks, aggregates parallel files monotonically, and caps at 99%", () => {
+    let clock = 1000;
+    const tracker = new DownloadProgressTracker(PROGRESS_THROTTLE_MS, () => clock);
+
+    // First loading transition emits once; repeated loading state signals are suppressed.
+    expect(tracker.shouldEmitLoadingState()).toBe(true);
+    expect(tracker.shouldEmitLoadingState()).toBe(false);
+
+    // Chunks arriving within 1200ms do not trigger re-broadcasts.
+    clock = 1100;
+    expect(tracker.recordProgress({ file: "a.onnx_data", loaded: 20, total: 100 })).toEqual({
+      percent: 20,
+      shouldEmit: false,
+    });
+
+    clock = 2199;
+    expect(tracker.recordProgress({ file: "a.onnx_data", loaded: 50, total: 100 }).shouldEmit).toBe(
+      false,
+    );
+
+    // Once 1200ms has elapsed, emit the smoothed percentage.
+    clock = 2200;
+    expect(tracker.recordProgress({ file: "a.onnx_data", loaded: 60, total: 100 })).toEqual({
+      percent: 60,
+      shouldEmit: true,
+    });
+
+    // Adding a second parallel file starting at 0% must not make progress jump backward.
+    clock = 3500;
+    const parallel = tracker.recordProgress({ file: "b.onnx_data", loaded: 0, total: 100 });
+    expect(parallel.percent).toBe(60);
+    expect(parallel.shouldEmit).toBe(false);
+
+    // Even when all bytes are loaded, cap at 99% until the explicit ready state arrives.
+    clock = 5000;
+    tracker.recordProgress({ file: "a.onnx_data", loaded: 100, total: 100 });
+    clock = 6500;
+    expect(tracker.recordProgress({ file: "b.onnx_data", loaded: 100, total: 100 })).toEqual({
+      percent: 99,
+      shouldEmit: true,
+    });
+
+    // Redundant unchanged percentage stays silent.
+    clock = 8000;
+    expect(tracker.recordProgress({ file: "b.onnx_data", loaded: 100, total: 100 }).shouldEmit).toBe(
+      false,
+    );
+
+    // Reset clears monotonic floor and allows a fresh loading cycle.
+    tracker.reset();
+    clock = 9000;
+    expect(tracker.recordProgress({ file: "c.onnx_data", loaded: 10, total: 100 })).toEqual({
+      percent: 10,
+      shouldEmit: true,
+    });
   });
 });
 
