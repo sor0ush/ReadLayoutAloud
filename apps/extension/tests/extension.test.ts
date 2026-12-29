@@ -24,6 +24,7 @@ import {
   findNearestSpeedStopIndex,
   normalizeSettings,
 } from "../src/shared/settings.ts";
+import { compactPillText } from "../src/popup/pillText.ts";
 
 function makeDoc(html: string, url = "https://example.com/article"): { window: Window; document: Document } {
   const win = new Window({ url });
@@ -603,6 +604,26 @@ describe("PDF detection and block grouping", () => {
     const segResult = pdfBlocksToSegments(blocks, "pdf-doc", "Report", "detailed");
     expect(segResult.segments.length).toBe(5);
     expect(segResult.segments[1].surrounding_context.heading_path).toEqual(["Introduction"]);
+  });
+});
+
+describe("Popup download status labels", () => {
+  test("drops changing filenames from loading pills and keeps other statuses intact", () => {
+    expect(compactPillText("Loading q4 81% · embed_tokens_q4.onnx_data")).toBe("Loading q4 81%");
+    expect(compactPillText("Loading model 9% · tokenizer.json")).toBe("Loading model 9%");
+    expect(compactPillText("Loading q4")).toBe("Loading q4");
+    expect(compactPillText("Student ONNX Ready · webgpu")).toBe("Student ONNX Ready · webgpu");
+    expect(compactPillText("TTS Idle")).toBe("TTS Idle");
+  });
+
+  test("popup CSS keeps header labels and pills on a single reserved line", () => {
+    const css = readFileSync(resolve(import.meta.dirname, "../src/popup/popup.css"), "utf-8");
+    expect(css).toContain(".title-row,\n.sub-row {\n  min-height: 18px;\n}");
+    expect(css).toMatch(/\.sub \{[^}]*white-space:\s*nowrap;/s);
+    expect(css).toMatch(/h1 \{[^}]*white-space:\s*nowrap;/s);
+    expect(css).toMatch(/\.pill \{[^}]*display:\s*inline-block;/s);
+    expect(css).toMatch(/\.pill \{[^}]*height:\s*18px;/s);
+    expect(css).toMatch(/\.pill \{[^}]*max-width:\s*168px;/s);
   });
 });
 

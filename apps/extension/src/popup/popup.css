@@ -38,8 +38,18 @@ body {
   gap: 8px;
 }
 
+.title-row,
+.sub-row {
+  min-height: 18px;
+}
+
 h1 {
   margin: 0;
+  min-width: 0;
+  flex: 1 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: 15px;
   font-weight: 700;
   letter-spacing: -0.01em;
@@ -47,21 +57,35 @@ h1 {
 }
 
 .sub {
+  min-width: 0;
+  flex: 1 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: 11px;
+  line-height: 1.2;
   color: #94a3b8;
 }
 
 .pill {
+  display: inline-block;
+  flex: 0 1 auto;
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 168px;
+  height: 18px;
   font-size: 10px;
   font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 14px;
   padding: 2px 8px;
   border-radius: 999px;
   background: rgba(37, 99, 235, 0.25);
   color: #bfdbfe;
-  max-width: 210px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  text-align: center;
 }
 
 .pill.muted {

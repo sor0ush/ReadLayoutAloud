@@ -23,6 +23,7 @@ import {
   loadSettings,
   saveSettings,
 } from "../shared/settings.ts";
+import { compactPillText } from "./pillText.ts";
 
 const SOURCE_LABELS: Record<PlaybackSnapshot["activeRewriteSource"], string> = {
   student_onnx: "Student ONNX",
@@ -140,6 +141,12 @@ function setPillClass(el: HTMLSpanElement, state: string, mutedDefault = false):
   else if (mutedDefault) el.classList.add("muted");
 }
 
+function setPillText(el: HTMLSpanElement, detail: string, fallback: string): void {
+  const full = detail || fallback;
+  el.textContent = compactPillText(full);
+  el.title = full;
+}
+
 function formatHost(url: string): string {
   try {
     return new URL(url).hostname.replace(/^www\./i, "");
@@ -149,12 +156,10 @@ function formatHost(url: string): string {
 }
 
 function renderSnapshot(snapshot: PlaybackSnapshot): void {
-  pillTts.textContent = snapshot.ttsDetail || "TTS Idle";
-  pillTts.title = pillTts.textContent;
+  setPillText(pillTts, snapshot.ttsDetail, "TTS Idle");
   setPillClass(pillTts, snapshot.ttsState);
 
-  pillStudent.textContent = snapshot.studentDetail || "Student Idle";
-  pillStudent.title = pillStudent.textContent;
+  setPillText(pillStudent, snapshot.studentDetail, "Student Idle");
   setPillClass(pillStudent, snapshot.studentState, true);
 
   const hasSession = snapshot.totalSegments > 0;
