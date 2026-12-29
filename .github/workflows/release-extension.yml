@@ -116,9 +116,15 @@ jobs:
           git tag -f "${TAG}" "${GITHUB_SHA}"
           git push -f origin "refs/tags/${TAG}"
 
-          if gh release view "${TAG}" >/dev/null 2>&1; then
-            gh release upload "${TAG}" "${ZIP_PATH}" "${SUM_PATH}" --clobber
-            gh release edit "${TAG}" --latest --title "ReadLayout Aloud ${TAG}" --notes-file "${NOTES_PATH}"
-          else
+          UPLOAD_ERR="$(mktemp)"
+          trap 'rm -f "${UPLOAD_ERR}"' EXIT
+          if gh release upload "${TAG}" "${ZIP_PATH}" "${SUM_PATH}" --clobber 2>"${UPLOAD_ERR}"; then
+            echo "Updated assets on existing release ${TAG}; updating release metadata..."
+            gh release edit "${TAG}" --draft=false --latest --title "ReadLayout Aloud ${TAG}" --notes-file "${NOTES_PATH}"
+          elif grep -qi "release not found" "${UPLOAD_ERR}"; then
+            echo "Release ${TAG} does not exist yet; creating release..."
             gh release create "${TAG}" "${ZIP_PATH}" "${SUM_PATH}" --latest --title "ReadLayout Aloud ${TAG}" --notes-file "${NOTES_PATH}"
+          else
+            cat "${UPLOAD_ERR}" >&2
+            exit 1
           fi
