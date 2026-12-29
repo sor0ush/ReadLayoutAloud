@@ -1,0 +1,124 @@
+name: Release Extension ZIP
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "apps/extension/**"
+      - "!apps/extension/**/*.md"
+      - "!apps/extension/tests/**"
+      - "apps/workbench/src/**"
+      - "contracts/schema.ts"
+      - ".github/workflows/release-extension.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-extension-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-release:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/extension
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Ensure zip CLI is installed
+        run: |
+          if ! command -v zip >/dev/null 2>&1; then
+            sudo apt-get update && sudo apt-get install -y zip
+          fi
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Typecheck
+        run: bun run typecheck
+
+      - name: Run tests
+        run: bun test
+
+      - name: Build and package extension ZIP (with CWS RHC audit)
+        run: bun run zip
+
+      - name: Extract version and generate SHA-256 checksum
+        id: meta
+        run: |
+          VERSION="$(node -p "require('./public/manifest.json').version")"
+          ZIP_NAME="readlayout-aloud-v${VERSION}.zip"
+          if [ ! -f "${ZIP_NAME}" ]; then
+            echo "Expected archive not found: ${ZIP_NAME}" >&2
+            exit 1
+          fi
+          sha256sum "${ZIP_NAME}" > SHA256SUMS.txt
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "zip_name=${ZIP_NAME}" >> "$GITHUB_OUTPUT"
+          cat SHA256SUMS.txt
+
+      - name: Upload workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: readlayout-aloud-v${{ steps.meta.outputs.version }}
+          path: |
+            apps/extension/${{ steps.meta.outputs.zip_name }}
+            apps/extension/SHA256SUMS.txt
+          retention-days: 90
+
+      - name: Prepare release notes
+        run: |
+          VERSION="${{ steps.meta.outputs.version }}"
+          ZIP_NAME="${{ steps.meta.outputs.zip_name }}"
+          CHECKSUM="$(cat SHA256SUMS.txt)"
+          SHORT_SHA="${GITHUB_SHA:0:7}"
+          cat > release-notes.md <<EOF
+          Prebuilt Chrome Manifest V3 package for **ReadLayout Aloud v${VERSION}** (commit \`${SHORT_SHA}\`).
+
+          ### Install directly in Chrome
+          1. Download \`${ZIP_NAME}\` below and unzip it into a permanent folder.
+          2. Open \`chrome://extensions\` in Chrome.
+          3. Turn on **Developer mode** (top-right toggle).
+          4. Click **Load unpacked** and select the unzipped folder (the one containing \`manifest.json\`).
+
+          ### Checksum (SHA-256)
+          \`\`\`
+          ${CHECKSUM}
+          \`\`\`
+
+          Built, typechecked, tested, and audited for Chrome Web Store compliance (zero remotely hosted code URLs).
+          Guides & demos: https://readlayout.flexison.com/guide/
+          EOF
+
+      - name: Publish or update GitHub Release
+        working-directory: .
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ steps.meta.outputs.version }}
+          ZIP_PATH: apps/extension/${{ steps.meta.outputs.zip_name }}
+          SUM_PATH: apps/extension/SHA256SUMS.txt
+          NOTES_PATH: apps/extension/release-notes.md
+        run: |
+          TAG="v${VERSION}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -f "${TAG}" "${GITHUB_SHA}"
+          git push -f origin "refs/tags/${TAG}"
+
+          if gh release view "${TAG}" >/dev/null 2>&1; then
+            gh release upload "${TAG}" "${ZIP_PATH}" "${SUM_PATH}" --clobber
+            gh release edit "${TAG}" --latest --title "ReadLayout Aloud ${TAG}" --notes-file "${NOTES_PATH}"
+          else
+            gh release create "${TAG}" "${ZIP_PATH}" "${SUM_PATH}" --latest --title "ReadLayout Aloud ${TAG}" --notes-file "${NOTES_PATH}"
+          fi
